@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-prompt-enhancer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Rewrite a draft into a clearer, more specific prompt from the DSH composer, with an optional pinned model and an editable system prompt.",
   "license": "MIT",
@@ -47,6 +47,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "assets/cover.webp",
     "scripts",
     "tests",
     ".github",

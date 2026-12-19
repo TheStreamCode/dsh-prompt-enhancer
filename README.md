@@ -4,13 +4,15 @@
 [![npm](https://img.shields.io/npm/v/@thestreamcode/dsh-prompt-enhancer)](https://www.npmjs.com/package/@thestreamcode/dsh-prompt-enhancer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4d6bfe.svg)](LICENSE)
 
+![Prompt Enhancer cover: a pixel-art whale beside a golden crystal prism and star](assets/cover.webp)
+
 **Prompt Enhancer is an unofficial DeepSeek Harness plugin that rewrites a rough draft into a clearer prompt without leaving the composer.** A compact sparkle-and-pencil action appears after the model selector, rewrites the draft in place, and never sends the message itself. A small **Prompt Enhancer** page lets you pin a model and edit the system prompt used for the rewrite.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.1 |
+| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.2 |
 | Distribution | npm (`@thestreamcode/dsh-prompt-enhancer`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
 | API target | DSH `0.3.0-rc.4` (`engines.dsh: "^0.3.0-rc.4"`) |
@@ -122,7 +124,7 @@ Automated checks ran on Node.js 24 on Windows 11 against mocked DSH services: th
 
 4. Keep the installed bundle switched on. No dependencies, API keys or extra configuration are needed beyond a model that DSH can already use.
 
-Version `1.0.1` is the current public npm release. If the registry does not list it yet, use the source path below until publication finishes.
+Version `1.0.2` is the current public npm release. If the registry does not list it yet, use the source path below until publication finishes.
 
 Once the npm package is installed, opening **Plugins > Prompt Enhancer** asks DSH to check the registry for newer compatible versions; the bundle page has a **Versions** section with **Check again** and **Update**. Update replaces the installed version in place, without a manual uninstall. DSH reports when a reload or restart is needed. This is an on-demand registry check, not a background auto-install. pnpm's configured release-age policy can delay a just-published version until that window passes.
 

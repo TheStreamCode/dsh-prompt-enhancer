@@ -10,7 +10,7 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-prompt-enhancer'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-prompt-enhancer')
-assert.equal(pkg.version, '1.0.1')
+assert.equal(pkg.version, '1.0.2')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
