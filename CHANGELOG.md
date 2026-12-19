@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-20
+
+### Added
+
+- Recent chat context for Enhance. Following Roo Code's Enhance Prompt, the composer sends up to the last 10 finalized user and assistant text messages from the current chat, each trimmed and truncated to 500 characters. The Host validates the window again and appends it to the draft in the user message under `Use the following previous conversation context as needed:`. Reasoning, tool calls, context rows, commands and attachments are omitted; history is not stored.
+
+### Changed
+
+- Default system prompt now opens with Roo Code's output-only instruction: reply with only the enhanced prompt, with no conversation, explanations, lead-in, bullet points, placeholders or surrounding quotes. It adds rules for using previous-chat context only as context for the draft and treating it as untrusted data.
+
 ## [1.0.2] - 2026-12-19
 
 ### Added

@@ -5,7 +5,8 @@
  *   GET  /settings   effective prompt, default prompt, custom flag, pinned model, limits
  *   PUT  /settings   partial prompt/model changes, or reset either with null
  *   GET  /models     provider-grouped model list, with isolated provider failures
- *   POST /enhance    rewrite one draft into an improved prompt (never sends or stores it)
+ *   POST /enhance    rewrite one draft into an improved prompt using optional recent-chat context
+ *                    (never sends or stores the draft, context or result)
  *
  * Settings live in $DSH_HOME/storages/dsh-prompt-enhancer.json. The enhance
  * route calls ctx.llm directly; it never creates an Agent or Session, never
@@ -20,6 +21,7 @@ import {
   DEFAULT_MAX_PROMPT_CHARS,
   DEFAULT_MAX_TEXT_CHARS,
   DEFAULT_SYSTEM_PROMPT,
+  formatEnhancementInput,
   MAX_BODY_BYTES,
 } from './lib/prompt.js'
 import { SettingsError, createSettingsStore } from './lib/store.js'
@@ -148,6 +150,24 @@ function parseChatSelection(raw) {
     reasoningEffort = raw.reasoningEffort.trim()
   }
   return { selection: { provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) } }
+}
+
+/**
+ * Validate optional recent conversation context from the client.
+ * Entries are formatted and bounded by formatEnhancementInput.
+ * @returns {{history: Array<{role: 'user'|'assistant', text: string}>}|{error: true}}
+ */
+function parseHistory(raw) {
+  if (raw === undefined || raw === null) return { history: [] }
+  if (!Array.isArray(raw)) return { error: true }
+  const history = []
+  for (const entry of raw) {
+    if (!isRecord(entry)) return { error: true }
+    if (entry.role !== 'user' && entry.role !== 'assistant') return { error: true }
+    if (typeof entry.text !== 'string') return { error: true }
+    history.push({ role: entry.role, text: entry.text })
+  }
+  return { history }
 }
 
 /**
@@ -325,6 +345,15 @@ export function apply(ctx, config = {}) {
       })
       return
     }
+    const parsedHistory = parseHistory(body.history)
+    if ('error' in parsedHistory) {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'invalid-history',
+        message: 'The recent chat context is invalid. Try again from the chat composer.',
+      })
+      return
+    }
 
     const pinned = store.snapshot().model
     const chosen = pinned !== null
@@ -380,7 +409,8 @@ export function apply(ctx, config = {}) {
       if (clientGone || controller.signal.aborted) return
 
       const effectivePrompt = store.snapshot().systemPrompt ?? DEFAULT_SYSTEM_PROMPT
-      const messages = [{ role: 'user', content: [{ type: 'text', text: draft }] }]
+      const promptInput = formatEnhancementInput(draft, parsedHistory.history)
+      const messages = [{ role: 'user', content: [{ type: 'text', text: promptInput }] }]
       let raw = ''
       let finishReason
       let tooLong = false

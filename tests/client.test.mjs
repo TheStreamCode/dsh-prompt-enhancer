@@ -586,6 +586,62 @@ assert.deepEqual(setDraftCalls, ['Better prompt.'], 'the enhanced text is trimme
 assert.deepEqual(activeCalls, [true, false], 'settling releases the expanded activity')
 assert.equal(inputState.attachmentIds.length, 1, 'the draft action never removes attachments')
 
+// ---- recent chat context: last 10 finalized text messages, trimmed to 500 chars ----
+const longContextTail = 'CTX_LONG_' + 'C'.repeat(600)
+const chatNodes = [
+  { kind: 'context', content: [{ type: 'text', text: 'IGNORED_CONTEXT' }] },
+  { kind: 'assistant', blocks: [{ kind: 'reasoning', text: 'IGNORED_REASONING_ONLY' }] },
+  ...Array.from({ length: 12 }, (_, index) => {
+    const label = `CTX_${String(index + 1).padStart(2, '0')}`
+    if (index % 2 === 0) {
+      return {
+        kind: index === 6 ? 'steering' : 'user',
+        content: [{ type: 'text', text: index === 11 ? `  ${label} ${longContextTail}  ` : `  ${label} question  ` }],
+      }
+    }
+    return {
+      kind: 'assistant',
+      blocks: [
+        { kind: 'reasoning', text: 'IGNORED_REASONING' },
+        { kind: 'text', text: index === 11 ? `${label} ${longContextTail}` : `${label} answer` },
+        { kind: 'tool-call', callId: 'call-1', name: 'ignored-tool', argsRaw: '{}' },
+      ],
+    }
+  }),
+]
+const contextFetchCalls = []
+globalThis.fetch = async (url, options) => {
+  contextFetchCalls.push({ url, options })
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, enhancedText: 'Context-aware prompt.', model: { provider: 'alpha', model: 'alpha-1', name: 'Alpha One' } }),
+  }
+}
+setDraftCalls.length = 0
+inputState.draft = 'context draft'
+inputState.draftRev = 8
+activityTree = render(activity.component, activityProps({
+  useChat: (selector) => selector({ legacy: { nodes: chatNodes } }),
+})).tree
+triggerOf(activityTree).props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+assert.equal(contextFetchCalls.length, 1)
+const contextBody = JSON.parse(contextFetchCalls[0].options.body)
+assert.equal(contextBody.text, 'context draft')
+assert.deepEqual(contextBody.chatSelection, { provider: 'alpha', model: 'alpha-1', reasoningEffort: 'high' })
+assert.equal(contextBody.history.length, 10, 'the oldest two messages are excluded')
+assert.deepEqual(contextBody.history.map((entry) => entry.role), ['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant'])
+assert.equal(contextBody.history[0].text, 'CTX_03 question')
+assert.equal(contextBody.history[4].text, 'CTX_07 question', 'a steering message counts as a user message')
+assert.equal(contextBody.history[9].text.startsWith('CTX_12 CTX_LONG_'), true)
+assert.equal(contextBody.history[9].text.endsWith('...'), true)
+assert.equal(contextBody.history[9].text.length, 500 + 3)
+assert.equal(JSON.stringify(contextBody.history).includes('IGNORED_'), false, 'reasoning, tool calls, context and commands are omitted')
+assert.equal(JSON.stringify(contextBody.history).includes('CTX_01'), false)
+assert.deepEqual(setDraftCalls, ['Context-aware prompt.'])
+assert.equal(inputState.attachmentIds.length, 1)
+
 // ---- stale draft: result is discarded without calling setDraft ----
 setDraftCalls.length = 0
 activeCalls.length = 0

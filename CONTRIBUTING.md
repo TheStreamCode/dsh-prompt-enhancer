@@ -8,8 +8,8 @@ Prompt Enhancer is a small, local DeepSeek Harness plugin. Changes should preser
 
 - rewrite a draft in place from the composer without sending it;
 - keep the chat model as the default, with a pinned model that always wins and never changes the chat selection;
-- keep the editable system prompt separate from the draft, which is always a user message;
-- never persist drafts, enhanced results, session logs or telemetry;
+- keep the editable system prompt separate from the draft and optional recent chat context, which always travel in a user message;
+- never persist drafts, recent chat context, enhanced results, session logs or telemetry;
 - accept only the owner principal on the page's API routes;
 - no runtime dependencies, build step or extra network request.
 
@@ -24,7 +24,7 @@ node scripts/check.mjs
 node --test
 ```
 
-`npm run validate` runs both. Tests use temporary directories, synthetic drafts and mocked DSH services; never commit real drafts, prompts, credentials or session data. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
+`npm run validate` runs both. Tests use temporary directories, synthetic drafts, synthetic chat history and mocked DSH services; never commit real drafts, prompts, credentials or session data. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
 
 The client is plain browser code loaded through `window.__ModuleLoader__`; it must not import `@deepseek-ai/*` packages directly. The Host is plain ESM with no dependencies. DSH 0.3.0-rc.4 is the API target; verify hooks and service names against the installed documentation before changing them.
 

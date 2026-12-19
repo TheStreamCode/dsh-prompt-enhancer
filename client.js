@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({
   id: '@thestreamcode/dsh-prompt-enhancer',
   factory(require) {
     const React = require('react')
-    const { useCallback, useEffect, useRef, useState, useSyncExternalStore } = React
+    const { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } = React
     const h = React.createElement
 
     const API_BASE = 'api/dsh-prompt-enhancer'
@@ -172,6 +172,57 @@ window.__ModuleLoader__.load({
       if (Array.isArray(input.occurrences) && input.occurrences.length > 0) return 'Remove reference chips from the draft to enhance it.'
       if (typeof input.draft !== 'string' || input.draft.trim().length === 0) return 'Type a draft to enhance.'
       return 'Enhance prompt with AI'
+    }
+
+    const HISTORY_MESSAGE_LIMIT = 10
+    const HISTORY_MESSAGE_CHAR_LIMIT = 500
+
+    function textFromUserContent(content) {
+      if (!Array.isArray(content)) return ''
+      return content
+        .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text)
+        .join('\n')
+        .trim()
+    }
+
+    function textFromAssistantBlocks(blocks) {
+      if (!Array.isArray(blocks)) return ''
+      return blocks
+        .filter((block) => block && block.kind === 'text' && typeof block.text === 'string')
+        .map((block) => block.text)
+        .join('\n')
+        .trim()
+    }
+
+    // Match Roo Code's Enhance Prompt context window: keep the last 10
+    // finalized user/assistant text messages, trim each to 500 characters,
+    // and ignore tool calls, reasoning, commands and system context.
+    function recentChatMessages(nodes) {
+      if (!Array.isArray(nodes)) return []
+      const messages = []
+      for (const node of nodes) {
+        if (!node || typeof node !== 'object') continue
+        let role
+        let text = ''
+        if (node.kind === 'user' || node.kind === 'steering') {
+          role = 'user'
+          text = textFromUserContent(node.content)
+        } else if (node.kind === 'assistant') {
+          role = 'assistant'
+          text = textFromAssistantBlocks(node.blocks)
+        } else {
+          continue
+        }
+        if (text.length === 0) continue
+        messages.push({ role, text })
+      }
+      return messages.slice(-HISTORY_MESSAGE_LIMIT).map((message) => ({
+        role: message.role,
+        text: message.text.length > HISTORY_MESSAGE_CHAR_LIMIT
+          ? `${message.text.slice(0, HISTORY_MESSAGE_CHAR_LIMIT)}...`
+          : message.text,
+      }))
     }
 
     function useModelDirectory(store) {
@@ -845,7 +896,7 @@ window.__ModuleLoader__.load({
             h('header', { className: 'dpe-header' },
               h('div', null,
                 h('h1', { className: 'dpe-title' }, 'Prompt Enhancer'),
-                h('p', { className: 'dpe-lede' }, 'Rewrite a rough draft into a clear, specific prompt without leaving the composer. Enhance writes the improved text back into your draft; it never sends the message.'),
+                h('p', { className: 'dpe-lede' }, 'Rewrite a rough draft into a clear, specific prompt without leaving the composer. Enhance uses up to the last 10 text messages from the current chat as context and writes the improved text back into your draft; it never sends the message.'),
               ),
             ),
             h('p', { className: 'dpe-rules' }, 'Follows the chat model by default; a pinned model always wins; editable system prompt applies to all sessions; changes apply to next enhancement.'),
@@ -858,8 +909,10 @@ window.__ModuleLoader__.load({
     }
 
     function EnhanceActivity(props) {
-      const { locked, onActiveChange, sessionId, useInput, inputActions, modelStore, useDocumentPortal } = props ?? {}
+      const { locked, onActiveChange, sessionId, useInput, useChat, inputActions, modelStore, useDocumentPortal } = props ?? {}
       const input = typeof useInput === 'function' ? useInput((state) => state) : undefined
+      const chatNodes = typeof useChat === 'function' ? useChat((state) => state?.legacy?.nodes) : undefined
+      const history = useMemo(() => recentChatMessages(chatNodes), [chatNodes])
       const modelState = useModelDirectory(modelStore)
       const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : undefined
 
@@ -878,12 +931,14 @@ window.__ModuleLoader__.load({
       const onActiveChangeRef = useRef(onActiveChange)
       const inputActionsRef = useRef(inputActions)
       const modelStateRef = useRef(modelState)
+      const historyRef = useRef(history)
 
       latestInputRef.current = input
       latestSessionRef.current = sessionId
       onActiveChangeRef.current = onActiveChange
       inputActionsRef.current = inputActions
       modelStateRef.current = modelState
+      historyRef.current = history
 
       function setActivity(active) {
         if (activeRef.current === active) return
@@ -972,13 +1027,18 @@ window.__ModuleLoader__.load({
                 : {}),
             }
           : undefined
+        const recentHistory = historyRef.current
 
         let payload
         try {
           payload = await apiRequest('enhance', {
             method: 'POST',
             signal: controller.signal,
-            body: JSON.stringify({ text: captured.text, ...(chatSelection === undefined ? {} : { chatSelection }) }),
+            body: JSON.stringify({
+              text: captured.text,
+              ...(chatSelection === undefined ? {} : { chatSelection }),
+              ...(recentHistory.length === 0 ? {} : { history: recentHistory }),
+            }),
           })
         } catch (error) {
           if (generationRef.current !== generation) return

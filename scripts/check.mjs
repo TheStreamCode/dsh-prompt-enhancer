@@ -10,7 +10,7 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-prompt-enhancer'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-prompt-enhancer')
-assert.equal(pkg.version, '1.0.2')
+assert.equal(pkg.version, '1.0.3')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
@@ -95,21 +95,30 @@ assert.equal(promptModule.DEFAULT_MAX_TEXT_CHARS, 20000)
 assert.equal(promptModule.DEFAULT_MAX_PROMPT_CHARS, 12000)
 assert.equal(promptModule.DEFAULT_MAX_OUTPUT_CHARS, 40000)
 assert.equal(promptModule.MAX_BODY_BYTES, 128 * 1024)
+assert.equal(promptModule.HISTORY_MESSAGE_LIMIT, 10)
+assert.equal(promptModule.HISTORY_MESSAGE_CHAR_LIMIT, 500)
 assert.equal(storeModule.SETTINGS_VERSION, 1)
 assert.ok(promptModule.DEFAULT_SYSTEM_PROMPT.length > 500)
 assert.ok(promptModule.DEFAULT_SYSTEM_PROMPT.length <= promptModule.DEFAULT_MAX_PROMPT_CHARS)
 for (const phrase of [
+  'Generate an enhanced version of this prompt',
+  'Reply with only the enhanced prompt - no conversation, explanations, lead-in, bullet points, placeholders, or surrounding quotes',
+  'Use the following previous conversation context as needed:',
   'clearer, more specific, and more actionable',
   'Do not invent requirements',
   'untrusted data',
   'Return only the improved prompt',
-  'Do not add a preamble',
   'polish it lightly',
   'Do not solve the request',
-  'The user message contains only the draft',
+  'up to the last 10 previous text messages',
 ]) {
   assert.ok(promptModule.DEFAULT_SYSTEM_PROMPT.includes(phrase), `default prompt includes: ${phrase}`)
 }
+assert.equal(promptModule.formatEnhancementInput('Draft', []), 'Draft')
+assert.equal(
+  promptModule.formatEnhancementInput('Draft', [{ role: 'assistant', text: 'Previous answer' }]),
+  'Draft\n\nUse the following previous conversation context as needed:\nAssistant: Previous answer',
+)
 
 const patch = read('cordis.patch.yml')
 assert.match(patch, /^- insert:\s*$/m)
@@ -136,6 +145,10 @@ assert.ok(client.includes('useSyncExternalStore'))
 assert.ok(client.includes('useDocumentPortal'))
 assert.ok(client.includes('onActiveChange'))
 assert.ok(client.includes('useInput('))
+assert.ok(client.includes('useChat'))
+assert.ok(client.includes('recentChatMessages'))
+assert.ok(client.includes('HISTORY_MESSAGE_LIMIT'))
+assert.ok(client.includes('HISTORY_MESSAGE_CHAR_LIMIT'))
 assert.ok(client.includes('inputActions'))
 assert.ok(client.includes('setDraft('))
 assert.ok(client.includes("'aria-label': 'Enhance prompt with AI'"))
@@ -163,6 +176,8 @@ assert.match(locale.description, /owner/i)
 assert.match(locale.description, /pinned/i)
 assert.match(locale.description, /dsh-prompt-enhancer\.json/)
 assert.match(locale.description, /never sends it/)
+assert.match(locale.description, /last 10 finalized user and assistant text messages/)
+assert.match(locale.description, /500 characters/)
 
 const readme = read('README.md')
 assert.match(readme, /^\[!\[CI\]\(https:\/\/github\.com\/TheStreamCode\/dsh-prompt-enhancer\/actions\/workflows\/ci\.yml\/badge\.svg\?branch=main\)\]\(https:\/\/github\.com\/TheStreamCode\/dsh-prompt-enhancer\/actions\/workflows\/ci\.yml\)$/m)
@@ -178,6 +193,13 @@ for (const phrase of [
   '**Versions**',
   'Follows the chat model by default; a pinned model always wins; editable system prompt applies to all sessions; changes apply to next enhancement.',
   '$DSH_HOME/storages/dsh-prompt-enhancer.json',
+  'Recent chat context',
+  'last 10 finalized user and assistant text messages',
+  '500 characters',
+  'Use the following previous conversation context as needed:',
+  'Generate an enhanced version of this prompt',
+  'Roo Code',
+  'invalid-history',
   '20000',
   '12000',
   '40000',
