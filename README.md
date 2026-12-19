@@ -10,7 +10,7 @@
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.0 |
+| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.1 |
 | Distribution | npm (`@thestreamcode/dsh-prompt-enhancer`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
 | API target | DSH `0.3.0-rc.4` (`engines.dsh: "^0.3.0-rc.4"`) |
@@ -122,7 +122,7 @@ Automated checks ran on Node.js 24 on Windows 11 against mocked DSH services: th
 
 4. Keep the installed bundle switched on. No dependencies, API keys or extra configuration are needed beyond a model that DSH can already use.
 
-Version `1.0.0` is the first public npm release. If the registry does not list `@thestreamcode/dsh-prompt-enhancer` yet, use the source path below until publication finishes.
+Version `1.0.1` is the current public npm release. If the registry does not list it yet, use the source path below until publication finishes.
 
 Once the npm package is installed, opening **Plugins > Prompt Enhancer** asks DSH to check the registry for newer compatible versions; the bundle page has a **Versions** section with **Check again** and **Update**. Update replaces the installed version in place, without a manual uninstall. DSH reports when a reload or restart is needed. This is an on-demand registry check, not a background auto-install. pnpm's configured release-age policy can delay a just-published version until that window passes.
 

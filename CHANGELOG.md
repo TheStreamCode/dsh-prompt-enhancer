@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-19
+
+### Changed
+
+- Published from the `v1.0.1` tag by the GitHub Actions trusted-publishing workflow with npm provenance. This release refreshes the packaged README install instructions; no functional changes from 1.0.0.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
