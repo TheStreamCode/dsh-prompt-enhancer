@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-19
+
+### Added
+
+- Composer **Enhance** action after the model selector. It rewrites the current draft in place through `POST /api/dsh-prompt-enhancer/enhance`, never submits, keeps attachments, expands to a spinner and Stop control while pending, aborts on Stop, unmount or session change, and only applies the result when the live draft text and revision still match.
+- **Prompt Enhancer** sidebar page with a native provider-grouped model selector (chat model by default or a pinned model), stale-pin warning and reset, editable system prompt with character counter and Default/Custom badge, **Save changes** and **Restore default**, and status/alert feedback without reloading.
+- Owner-only Host API under `/api/dsh-prompt-enhancer`: `GET/PUT /settings`, `GET /models` with isolated provider failures and sanitized output, and `POST /enhance` for one-shot streaming rewrites.
+- Default system prompt that preserves language, intent, facts, constraints, names, code, URLs and numbers, forbids invented requirements and answering the draft, treats the draft as untrusted data, and returns only the improved prompt. The prompt is editable and restorable.
+- Local settings store at `$DSH_HOME/storages/dsh-prompt-enhancer.json` with partial updates, serialized atomic writes and corrupt-file quarantine.
+- Limits: 20,000 draft characters, 12,000 custom prompt characters, 40,000 output characters and a 128 KiB request body cap.
+- Release scaffolding: CI and npm trusted-publishing workflows, issue and pull request templates, README, contribution and security guides, MIT license and an icon.
+- Node tests for the settings store, Host routes and client registration/rendering, using only built-in modules and mocked DSH services.

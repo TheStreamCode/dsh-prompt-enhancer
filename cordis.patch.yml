@@ -1,0 +1,7 @@
+- insert:
+    - id: dsh-prompt-enhancer
+      name: '@thestreamcode/dsh-prompt-enhancer'
+      config:
+        maxTextChars: 20000
+        maxPromptChars: 12000
+        maxOutputChars: 40000

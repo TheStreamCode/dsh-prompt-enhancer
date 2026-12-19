@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a problem with Prompt Enhancer on DeepSeek Harness.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please include enough detail to reproduce it in a clean DSH profile.
+        Do not paste real drafts, prompts, credentials, session data or private screenshots; use synthetic examples and redact anything personal.
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DeepSeek Harness version
+      description: Find this in DSH Settings or the About dialog.
+      placeholder: 0.3.0-rc.4
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: DSH host and operating system
+      options:
+        - Desktop on Windows
+        - Desktop on macOS
+        - Desktop on Linux
+        - Web client
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Describe the visible problem and where it appears in the composer button, the Prompt Enhancer page or the settings file.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enable Prompt Enhancer in Plugins
+        2. Type a synthetic draft in the composer and click Enhance
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or diagnostics
+      description: Optional. Use synthetic drafts and prompts only; remove private data before attaching anything.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Composer Enhance button
+        - Prompt Enhancer page
+        - Model selection or pinning
+        - System prompt or validation
+        - Settings storage or configuration
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed private drafts, prompts, credentials and session data from anything attached.
+          required: true

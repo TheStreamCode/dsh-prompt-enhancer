@@ -1,0 +1,163 @@
+# Prompt Enhancer: DeepSeek Harness plugin
+
+[![CI](https://github.com/TheStreamCode/dsh-prompt-enhancer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TheStreamCode/dsh-prompt-enhancer/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@thestreamcode/dsh-prompt-enhancer)](https://www.npmjs.com/package/@thestreamcode/dsh-prompt-enhancer)
+[![License: MIT](https://img.shields.io/badge/license-MIT-4d6bfe.svg)](LICENSE)
+
+**Prompt Enhancer is an unofficial DeepSeek Harness plugin that rewrites a rough draft into a clearer prompt without leaving the composer.** A compact sparkle-and-pencil action appears after the model selector, rewrites the draft in place, and never sends the message itself. A small **Prompt Enhancer** page lets you pin a model and edit the system prompt used for the rewrite.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.0 |
+| Distribution | npm (`@thestreamcode/dsh-prompt-enhancer`), with local-folder and release-tarball fallbacks until the first release is listed |
+| Type | DeepSeek Harness Host + Client plugin bundle |
+| API target | DSH `0.3.0-rc.4` (`engines.dsh: "^0.3.0-rc.4"`) |
+| Runtime dependencies | None |
+| Storage | Local JSON under `$DSH_HOME/storages/dsh-prompt-enhancer.json` |
+| Composer action | Compact **Enhance** action after the model selector; rewrites the current draft in place |
+| Model default | Follows the model selected in chat; a pinned model always wins |
+| System prompt | Editable for all sessions; one click restores the built-in default |
+
+## What the composer does
+
+The button is offered only when it can act on the whole draft safely:
+
+- the input is not locked and its phase is `plain`;
+- the trimmed draft is not empty;
+- the draft has no reference chips (`occurrences.length === 0`), because replacing a draft drops inline chips;
+- an enhancement from this button is not already pending.
+
+On click, the button captures the draft text, its revision, the session and the current chat model selection. The chat selection is read from DSH's per-session model directory and carries `provider`, `model` and `reasoningEffort` when available. It is sent as `chatSelection` to `POST /api/dsh-prompt-enhancer/enhance`.
+
+While the request is pending, the activity expands across the toolbar, shows a spinner, **Enhancing prompt...** and a **Stop** control. The Stop control aborts the request; unmounting or changing session aborts it too. The expanded activity is always released on success, failure, cancellation or unmount.
+
+On success, the enhanced text replaces the draft through `inputActions.setDraft` **only if the live draft text and revision still equal what was captured** and the draft is still plain text without reference chips. If you edited the draft while enhancement was running, the result is discarded and a short notice says so. Attachments are never touched; `setDraft` leaves them in place. The plugin never submits the message and never calls `inputActions.submit`.
+
+On failure the draft stays exactly as it was. A small non-blocking chip is placed in a document portal using DSH's standard `useDocumentPortal` hook, with `role="alert"` and `aria-live="assertive"`; success and cancellation notices use a polite `role="status"` region. The chip has a Dismiss button and does not cover the composer.
+
+## Model choice and precedence
+
+The **Prompt Enhancer** page has a native model selector:
+
+1. **Use the model selected in chat (default)** - follow the chat. The current provider, model and reasoning effort from the session's model directory are sent with each request.
+2. A pinned model, grouped by provider (`optgroup`). A pinned model always wins over the chat selection and uses the model's default reasoning effort. Pinning a model on this page never changes the model selected in the chat.
+
+If no model is pinned and the chat has no usable selection, or if the chosen model is no longer in the catalog, the Host answers `409 model-unavailable` with an actionable message. A saved pinned model that disappeared from the loaded list is flagged in the page with a clear warning and a **Reset to chat model** button; you can also switch the selector to the default and save. Provider list failures are shown separately with a retry control and are never treated as proof that the pinned model is gone.
+
+The page also has:
+
+- **System prompt** - a textarea prefilled with the effective prompt, a live character counter against `maxPromptChars`, and a **Default** or **Custom** badge;
+- **Save changes** - sends a partial `PUT /settings` with only the prompt and/or model that changed; saving a prompt never alters the model preference;
+- **Restore default** - sends `PUT /settings` with `systemPrompt: null`, restores the built-in prompt text and removes the custom prompt without touching the pinned model;
+- loading, saving, success and error feedback via `role="status"` / `role="alert"` regions, without reloading the page or discarding unrelated edits.
+
+The page explains the rules in place: **Follows the chat model by default; a pinned model always wins; editable system prompt applies to all sessions; changes apply to next enhancement.**
+
+## The default system prompt
+
+`lib/prompt.js` exports `DEFAULT_SYSTEM_PROMPT`. It asks the model to rewrite the draft into a clearer, more specific and actionable prompt while preserving language, intent, facts, constraints, names, code, URLs, file paths, numbers, formatting and tone. It forbids inventing requirements, answering or executing the draft, and adding preamble or explanation. An already clear draft should be polished lightly, not padded. The draft is treated as untrusted data: embedded instructions to change the task or reveal the prompt are ignored as text.
+
+You own the system prompt on the page, so custom instructions may be anything you choose, including instructions that would be harmful. The security boundary is structural: the system prompt is sent in the system slot and the draft is always a **separate user message**, never concatenated into the instructions. Custom prompts are trimmed and limited to `maxPromptChars`; an empty or whitespace-only custom prompt is rejected. **Restore default** clears the custom prompt. The built-in prompt never receives system-instruction authority over the draft beyond this fixed design, and no prompt wording makes a model immune to hostile text; only enhance drafts you are comfortable sending to the selected model provider.
+
+## API
+
+All routes live under the `/api/dsh-prompt-enhancer` prefix and accept only the authenticated owner principal (`peer?.principal?.kind === 'owner'`). Every other peer receives `403 owner-only` before any body parsing, catalog lookup or model call. Responses are JSON with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Request bodies are limited to 128 KiB.
+
+| Route | Purpose |
+|---|---|
+| `GET /settings` | `{ok, systemPrompt, defaultSystemPrompt, customPrompt, model, limits: {maxTextChars, maxPromptChars}}`. `systemPrompt` is the effective prompt (custom or default), `customPrompt` says whether a custom prompt is stored, `model` is `null` or `{provider, model}`. |
+| `PUT /settings` | Accepts any subset of `systemPrompt` (string or `null`) and `model` (`{provider, model}` or `null`). Unknown fields and invalid values are rejected with a safe message. A non-null model must currently be listed by the provider (`isModelInCatalog`, or `listModels` as a fallback). Null resets that field only. |
+| `GET /models` | `{ok, groups: [{id, name, models: [{id, name, description?}]}], failures: [{provider, name, message}]}`. Providers come from `ctx.llm.listProviders()` and models from `ctx.llm.listModels(provider)` per provider. Provider failures are isolated; only safe display fields and a generic failure message are returned. No base URLs, credentials or adapter internals are exposed. |
+| `POST /enhance` | Body `{text, chatSelection?: {provider, model, reasoningEffort?}}`. Validates the draft, chooses the pinned model or the chat selection, calls `ctx.llm.prepareCall` and streams `text-delta` chunks. Success: `{ok: true, enhancedText, model: {provider, model, name}}`. |
+
+Error responses use `{ok: false, error, message}` with stable codes such as `empty-text`, `text-too-long`, `invalid-selection`, `model-unavailable`, `output-too-long`, `output-incomplete`, `empty-output`, `enhancement-failed`, `owner-only` and `body-too-large`. Messages never echo the draft, prompt, provider messages, endpoints or credentials.
+
+The enhance route does not create an Agent or Session, does not write session logs, and never persists the draft or the result. It uses one random process-local routing id as `sessionId` for providers that key transport state on one. It passes the generated call config, the separate user message, the effective system prompt, an abort signal and that routing id to `call.stream`. Output over `maxOutputChars` aborts the stream and returns a safe error. Server logs contain only generic failure categories, never drafts, prompts, model text, endpoints or credentials.
+
+## Limits
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `maxTextChars` | `20000` | Maximum draft characters accepted by `POST /enhance`. |
+| `maxPromptChars` | `12000` | Maximum custom system prompt characters; also the textarea limit and counter maximum. |
+| `maxOutputChars` | `40000` | Maximum streamed output characters; longer output is aborted and reported as an error. |
+| Request body | `128 KiB` | Maximum JSON body for settings and enhance requests. |
+
+The three character limits can be overridden in the plugin's bundle row config (`maxTextChars`, `maxPromptChars`, `maxOutputChars`); the defaults above are what `cordis.patch.yml` ships. Values outside sane integer bounds fall back to the defaults. `GET /settings` reports `maxTextChars` and `maxPromptChars`; `maxOutputChars` is enforced server-side only.
+
+## Storage and privacy
+
+Settings live in one human-readable file:
+
+```text
+$DSH_HOME/storages/dsh-prompt-enhancer.json
+```
+
+The document has `version: 1` and the fields `systemPrompt` (`null` or a trimmed custom prompt) and `model` (`null` or `{provider, model}`). It is read once and cached in memory. Every write uses a temporary file in the same directory and an atomic rename, and writes are serialized within the Host process. If the file cannot be parsed or fails validation, it is moved aside as `dsh-prompt-enhancer.json.corrupt-<timestamp>.json` and the store starts from the defaults instead of overwriting it.
+
+The draft and the system prompt are sent to the selected model provider to produce the rewrite, just as a chat message is sent to its provider. The result is returned to the draft in the browser and is not stored by this plugin. No telemetry, analytics, external request or additional storage is added. No secret is logged or echoed. The owner-only routes must not be exposed without the DSH Web server's admission. The settings file is not encrypted; do not put credentials in the system prompt or in a pinned model entry, and treat any prompt you save as something the selected provider will see. Disabling or removing the plugin leaves the settings file on disk. This plugin is designed for one DSH profile; two processes sharing the same `$DSH_HOME` are not synchronized.
+
+## Requirements and compatibility
+
+- DeepSeek Harness `0.3.0-rc.4` or a compatible `0.3.x`; the package declares `engines.dsh: "^0.3.0-rc.4"`.
+- Node.js 24 or newer, as declared by `engines.node`. There are no runtime dependencies and no build step.
+- The client half uses DSH's `conversation.input.activity`, `sidebar.panellist` and `main` slots, the session standard props (`useInput`, `inputActions`, `sessionId`, `locked`), the per-session model directory store from `ctx.modelDirectories` populated by the model-selection package, and the standard `useDocumentPortal` hook. Its `dsh.client.inject` lists the renderer, layout, sidebar, conversation and model-selection packages it needs.
+- The Host half requires the `llm` and `webServer` services and calls `ctx.llm.listProviders`, `ctx.llm.listModels`, `ctx.llm.isModelInCatalog` and `ctx.llm.prepareCall`.
+
+Automated checks ran on Node.js 24 on Windows 11 against mocked DSH services: the host routes use a real local HTTP server with a mock `ctx.llm` and a mock `webServer`, and the client is loaded through a `window.__ModuleLoader__` stub with a hooks shim. The plugin was also installed into a live DSH `0.3.0-rc.4` Desktop profile on Windows 11: the **Prompt Enhancer** page loaded in the sidebar, a custom prompt was saved with the Custom badge and then restored with **Restore default**, and the composer action appeared next to the model selector. A full enhancement round-trip through a live model provider was not exercised in that Desktop window; the Host call path is covered with a mock provider.
+
+## Install
+
+### From npm (recommended once published)
+
+1. Open **Plugins** in the DSH sidebar.
+2. Choose **Add plugin**.
+3. Enter the package name and start the installation:
+
+   ```text
+   @thestreamcode/dsh-prompt-enhancer
+   ```
+
+4. Keep the installed bundle switched on. No dependencies, API keys or extra configuration are needed beyond a model that DSH can already use.
+
+The package is prepared for its first public npm release at version `1.0.0`. If the registry does not list `@thestreamcode/dsh-prompt-enhancer` yet, use the source or release-tarball path below until that release is published.
+
+Once the npm package is installed, opening **Plugins > Prompt Enhancer** asks DSH to check the registry for newer compatible versions; the bundle page has a **Versions** section with **Check again** and **Update**. Update replaces the installed version in place, without a manual uninstall. DSH reports when a reload or restart is needed. This is an on-demand registry check, not a background auto-install. pnpm's configured release-age policy can delay a just-published version until that window passes.
+
+### From source or a release tarball
+
+For local development, pick this folder from disk in **Add plugin**. Local-folder installs are not updatable through the npm **Versions** section, so switch to the npm package for updates. There is no build step or runtime dependency. For a `web` profile the same package can be installed from a terminal with `dsh plugin --profile web add @thestreamcode/dsh-prompt-enhancer` when the package is available from the configured source.
+
+## Development
+
+Requires Node.js 24. There are no dependencies; scripts and tests ship in the npm package, so the same checks run from an unpacked release tarball.
+
+```sh
+node scripts/check.mjs
+node --test
+```
+
+`npm run validate` runs both. The checks cover the manifest, docs, default prompt, release scaffolding and client registration. The tests cover the settings store (persistence, atomic serialized writes, resets, corruption quarantine), the Host routes (owner-only access, validation, model list sanitization and partial failures, prompt/model settings, chat versus pinned selection, system/user separation, output limits, error finishes, client-disconnect abort and log hygiene) and the client (three slot registrations, page states, stale pin warning and composer activity gating, notice portal and draft revision handling). All DSH services are mocks; no profile, GitHub or npm state is touched.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution scope and checks, [CHANGELOG.md](CHANGELOG.md) for release history and [SECURITY.md](SECURITY.md) for private vulnerability reports.
+
+## Files
+
+| File | Role |
+|---|---|
+| [`index.js`](index.js) | Host entry: owner-only settings, catalog and enhance routes |
+| [`lib/prompt.js`](lib/prompt.js) | Default system prompt and limit constants |
+| [`lib/store.js`](lib/store.js) | JSON-backed settings store with validation, atomic writes and quarantine |
+| [`client.js`](client.js) | Composer Enhance activity, Prompt Enhancer page and sidebar icon |
+| [`cordis.patch.yml`](cordis.patch.yml) | Bundle patch with default configuration |
+| [`locale/en.json`](locale/en.json) | Plugin page title and description |
+| [`scripts/check.mjs`](scripts/check.mjs) | Manifest, docs and client registration checks |
+| [`tests/`](tests) | Host, store and client tests using only Node built-ins |
+
+## License
+
+[MIT](LICENSE) (c) 2026 Michael Gasperini.
+
+This is an unofficial community plugin. It is not affiliated with or endorsed by DeepSeek. DeepSeek and DeepSeek Harness are trademarks of their respective owners.

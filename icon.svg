@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="dshPromptEnhancerInk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b9bf8"/>
+      <stop offset="1" stop-color="#2f6fe4"/>
+    </linearGradient>
+    <linearGradient id="dshPromptEnhancerSpark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe58a"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#dshPromptEnhancerInk)"/>
+  <path d="M11.5 25.4l1.2-5.25L23.45 9.4a1.85 1.85 0 0 1 2.6 0l1.35 1.35a1.85 1.85 0 0 1 0 2.6L16.65 24.25 11.5 25.4Z" fill="#fff" fill-opacity=".95"/>
+  <path d="M22.1 10.75l3.85 3.85" stroke="#2f6fe4" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M26.5 22.9c.42 2.18 1.58 3.34 3.77 3.77-2.19.42-3.35 1.58-3.77 3.77-.42-2.19-1.58-3.35-3.77-3.77 2.19-.43 3.35-1.59 3.77-3.77Z" fill="url(#dshPromptEnhancerSpark)"/>
+  <path d="M9.8 9.4c.28 1.45 1.05 2.22 2.5 2.5-1.45.28-2.22 1.05-2.5 2.5-.28-1.45-1.05-2.22-2.5-2.5 1.45-.28 2.22-1.05 2.5-2.5Z" fill="#fff" fill-opacity=".86"/>
+</svg>
