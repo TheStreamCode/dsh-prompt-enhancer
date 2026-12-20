@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Enhance retries once at the model's default reasoning effort when the chat selection carries an effort that the model does not support, instead of answering `model-unavailable`.
+- Failed streams now use actionable messages for provider rate limits, quota exhaustion, timeouts, context-window overflow, credential failures, provider failures, invalid responses and tool-call responses, while keeping the `enhancement-failed` error code. A failed model catalog lookup during Enhance or pinned-model verification answers `502 catalog-error` instead of claiming the model is unavailable; model-unavailable messages now say whether the pinned or chat model is at fault.
+- An unreadable settings path is quarantined when possible and the store starts from defaults instead of failing plugin activation.
+
+### Changed
+
+- Documentation covers the catalog lookup failure, the reasoning-effort fallback, the failure messages, and that replacing a draft flattens quote chips to their Markdown text.
+- Added a persistent hook-runtime client lifecycle suite for Stop, retry, double clicks, session changes, unmount, stale results, text escaping and a page load/save round trip.
+- The disabled Enhance button exposes its reason to assistive technology, the locked title no longer claims a message is being handled, and the system prompt textarea describes its hint and character counter and disables autocomplete.
+
 ## [1.0.3] - 2026-12-20
 
 ### Added

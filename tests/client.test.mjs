@@ -519,6 +519,10 @@ inputState.draft = '   '
 activityTree = render(activity.component, activityProps()).tree
 assert.equal(triggerOf(activityTree).props.disabled, true)
 assert.equal(triggerOf(activityTree).props.title, 'Type a draft to enhance.')
+const blankReasonId = triggerOf(activityTree).props['aria-describedby']
+assert.equal(typeof blankReasonId, 'string')
+assert.equal(allNodes(activityTree).some((node) => node.props?.id === blankReasonId
+  && node.props?.className === 'dpe-sr' && textOf(node) === 'Type a draft to enhance.'), true)
 inputState.draft = 'plain draft'
 inputState.phase = 'sending'
 assert.equal(triggerOf(render(activity.component, activityProps()).tree).props.disabled, true)
@@ -528,8 +532,10 @@ inputState.occurrences = [{ start: 0, end: 4, id: 'ref-1' }]
 assert.equal(triggerOf(render(activity.component, activityProps()).tree).props.disabled, true)
 assert.equal(triggerOf(render(activity.component, activityProps()).tree).props.title, 'Remove reference chips from the draft to enhance it.')
 inputState.occurrences = []
-assert.equal(triggerOf(render(activity.component, activityProps({ locked: true })).tree).props.disabled, true)
-assert.equal(triggerOf(render(activity.component, activityProps({ locked: true })).tree).props.title, 'The prompt is locked while a message is being handled.')
+const lockedTree = render(activity.component, activityProps({ locked: true })).tree
+assert.equal(triggerOf(lockedTree).props.disabled, true)
+assert.equal(triggerOf(lockedTree).props.title, 'The prompt is locked.')
+assert.equal(textOf(lockedTree).includes('The prompt is locked.'), true)
 
 // pending override: spinner, status text and a Stop button replace the trigger
 activityTree = render(activity.component, activityProps(), [true]).tree

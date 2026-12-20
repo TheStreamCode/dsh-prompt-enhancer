@@ -64,7 +64,7 @@ for (const [subpath, target] of Object.entries(pkg.exports)) {
 const requiredFiles = [
   'index.js', 'client.js', 'lib/prompt.js', 'lib/store.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json',
   'README.md', 'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
-  'scripts/check.mjs', 'tests/client.test.mjs', 'tests/host.test.mjs', 'tests/store.test.mjs',
+  'scripts/check.mjs', 'tests/client.test.mjs', 'tests/client-lifecycle.test.mjs', 'tests/host.test.mjs', 'tests/store.test.mjs',
   '.github/workflows/ci.yml', '.github/workflows/publish.yml',
   '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/pull_request_template.md',
 ]
@@ -168,6 +168,8 @@ assert.ok(client.includes('--dsw-alias-state-error-primary'))
 assert.equal(/from ['"]@deepseek-ai\//.test(client), false, 'no direct Harness package imports')
 assert.equal(/require\(['"]@deepseek-ai\//.test(client), false, 'no direct Harness package requires')
 assert.equal(/\.submit\(/.test(client), false, 'the client never submits the draft')
+assert.equal(/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/.test(client), false, 'client renders strings as text')
+assert.equal(/\beval\(|new Function\(/.test(client), false, 'client has no dynamic code evaluation')
 
 const locale = JSON.parse(read('locale/en.json')).meta
 assert.equal(locale.title, 'Prompt Enhancer')
@@ -200,6 +202,10 @@ for (const phrase of [
   'Generate an enhanced version of this prompt',
   'Roo Code',
   'invalid-history',
+  'catalog-error',
+  'reasoning effort',
+  'quote chips',
+  'rate limiting',
   '20000',
   '12000',
   '40000',

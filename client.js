@@ -165,7 +165,7 @@ window.__ModuleLoader__.load({
     }
 
     function disabledReason(input, locked, pending) {
-      if (locked === true) return 'The prompt is locked while a message is being handled.'
+      if (locked === true) return 'The prompt is locked.'
       if (!input) return 'Prompt input is not available.'
       if (pending === true) return 'The prompt is already being enhanced.'
       if (input.phase !== 'plain') return 'Wait for the current message to finish before enhancing.'
@@ -176,6 +176,7 @@ window.__ModuleLoader__.load({
 
     const HISTORY_MESSAGE_LIMIT = 10
     const HISTORY_MESSAGE_CHAR_LIMIT = 500
+    let nextActivityReasonId = 0
 
     function textFromUserContent(content) {
       if (!Array.isArray(content)) return ''
@@ -519,6 +520,7 @@ window.__ModuleLoader__.load({
   cursor: pointer;
 }
 .dpe-toast-dismiss:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dpe-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   .dpe-activity * { transition: none !important; animation: none !important; }
   .dpe-spinner { animation: none !important; }
@@ -854,18 +856,20 @@ window.__ModuleLoader__.load({
             h('label', { className: 'dpe-label', htmlFor: 'dpe-system-prompt' }, 'Instructions for the enhancement model'),
             h('textarea', {
               id: 'dpe-system-prompt',
+              name: 'dpe-system-prompt',
               className: 'dpe-textarea',
               value: promptText,
               rows: 16,
               maxLength: maxPromptChars,
               spellCheck: true,
+              autoComplete: 'off',
               disabled: busy === 'save' || busy === 'restore',
-              'aria-describedby': 'dpe-prompt-hint',
+              'aria-describedby': 'dpe-prompt-hint dpe-prompt-counter',
               onChange: (event) => setPromptText(event.target.value),
             }),
             h('div', { className: 'dpe-under' },
               h('p', { id: 'dpe-prompt-hint', className: 'dpe-hint' }, 'Replace the built-in instructions or restore them at any time. The prompt applies to all sessions; changes apply to the next enhancement.'),
-              h('span', { className: 'dpe-counter', 'aria-label': `${promptText.length} of ${maxPromptChars} characters used` }, `${promptText.length} / ${maxPromptChars}`),
+              h('span', { id: 'dpe-prompt-counter', className: 'dpe-counter', 'aria-label': `${promptText.length} of ${maxPromptChars} characters used` }, `${promptText.length} / ${maxPromptChars}`),
             ),
             problem !== '' ? h('p', { className: 'dpe-field-error', role: 'alert' }, problem) : null,
             h('div', { className: 'dpe-actions', 'aria-busy': busy === 'save' || busy === 'restore' ? 'true' : undefined },
@@ -932,6 +936,8 @@ window.__ModuleLoader__.load({
       const inputActionsRef = useRef(inputActions)
       const modelStateRef = useRef(modelState)
       const historyRef = useRef(history)
+      const reasonIdRef = useRef(null)
+      if (reasonIdRef.current === null) reasonIdRef.current = `dpe-activity-reason-${++nextActivityReasonId}`
 
       latestInputRef.current = input
       latestSessionRef.current = sessionId
@@ -1120,8 +1126,12 @@ window.__ModuleLoader__.load({
               onClick: () => { void handleEnhance() },
               disabled: !runnable,
               'aria-label': 'Enhance prompt with AI',
+              'aria-describedby': runnable ? undefined : reasonIdRef.current,
               title: reason,
             }, h(PromptEnhancerIcon, { size: 17, strokeWidth: 1.8 })),
+        !pending && !runnable
+          ? h('span', { id: reasonIdRef.current, className: 'dpe-sr' }, reason)
+          : null,
         notice && Portal
           ? h(Portal, null,
               h('div', {
