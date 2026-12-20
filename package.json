@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-prompt-enhancer",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "description": "Rewrite a draft into a clearer, more specific prompt from the DSH composer, with an optional pinned model and an editable system prompt.",
   "license": "MIT",

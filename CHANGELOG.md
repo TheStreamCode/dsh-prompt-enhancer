@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] - 2026-12-20
+
+### Changed
+
+- Documentation: the Abyssal Whale cross-link points at the scoped npm package
+  (`@thestreamcode/dsh-abyssal-whale`) now that the theme moved to the TheStreamCode scope.
+
 ## [1.0.4] - 2026-12-20
 
 ### Fixed
