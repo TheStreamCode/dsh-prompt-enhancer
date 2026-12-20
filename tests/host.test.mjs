@@ -416,6 +416,15 @@ try {
   assert.equal(response.status, 400)
   assert.equal(response.payload.error, 'model-unavailable')
   assert.equal(llmState.prepareCalls.length, 0)
+  // A catalog failure while verifying a pin is not an unavailable model.
+  llmState.failing.set('alpha', Object.assign(new Error('PROVIDER_SECRET_4b3a2c at https://alpha.internal'), { code: 'AUTH' }))
+  response = await putSettings(main, { model: { provider: 'alpha', model: 'alpha-1' } })
+  assert.equal(response.status, 502)
+  assert.equal(response.payload.error, 'catalog-error')
+  assert.match(response.payload.message, /model list failed/i)
+  assertSafe(response.payload, 'settings catalog failure response')
+  assertSafe(main.warns.join('\n'), 'settings catalog failure log')
+  llmState.failing.clear()
   response = await putSettings(main, {})
   assert.equal(response.status, 200)
   assert.deepEqual(response.payload, {
@@ -523,11 +532,24 @@ try {
   assert.equal(response.status, 409)
   assert.equal(response.payload.error, 'model-unavailable')
   assert.match(response.payload.message, /not available/i)
+  assert.match(response.payload.message, /chat model/i)
   response = await enhance(main, { text: 'DRAFT_SECRET_9f8e7d', chatSelection: { provider: 'nope', model: 'x' } })
   assert.equal(response.status, 409)
   assert.equal(response.payload.error, 'model-unavailable')
   assert.equal(llmState.prepareCalls.length, 0, 'invalid draft or model never calls prepareCall')
   assert.equal(llmState.streamCalls.length, 0)
+  // A provider catalog that fails to load is not proof that the model is gone.
+  llmState.failing.set('alpha', Object.assign(new Error('PROVIDER_SECRET_4b3a2c at https://alpha.internal'), { code: 'AUTH' }))
+  const prepareCallsBeforeLookupFailure = llmState.prepareCalls.length
+  response = await enhance(main, { text: 'DRAFT_SECRET_9f8e7d', chatSelection: { provider: 'alpha', model: 'alpha-1' } })
+  assert.equal(response.status, 502)
+  assert.equal(response.payload.error, 'catalog-error')
+  assert.match(response.payload.message, /model list failed/i)
+  assert.equal(llmState.prepareCalls.length, prepareCallsBeforeLookupFailure, 'a catalog failure never prepares a model call')
+  assert.equal(llmState.streamCalls.length, 0)
+  assertSafe(response.payload, 'catalog lookup failure response')
+  assertSafe(main.warns.join('\n'), 'catalog lookup failure log')
+  llmState.failing.clear()
   const huge = JSON.stringify({ text: 'x'.repeat(128 * 1024 + 100) })
   response = await apiRequest(main.base, '/enhance', { method: 'POST', raw: huge })
   assert.equal(response.status, 413)
@@ -683,6 +705,8 @@ try {
   assert.equal(response.status, 409)
   assert.equal(response.payload.error, 'model-unavailable')
   assert.match(response.payload.message, /not available/i)
+  assert.match(response.payload.message, /pinned model/i)
+  assert.match(response.payload.message, /Prompt Enhancer page/i)
   assert.equal(llmState.prepareCalls.length, prepareBefore)
   assertSafe(response.payload, 'unavailable pinned response')
   llmState.models.alpha = [
@@ -747,6 +771,55 @@ try {
   assertSafe(main.warns.join('\n'), 'error finish log')
   assert.equal(main.warns.some((line) => line.includes('(AUTH)')), true)
 
+  // Provider failure codes produce different, actionable copy while the
+  // stable API error code stays enhancement-failed.
+  for (const [code, pattern] of [
+    ['RATE_LIMIT', /rate limiting/i],
+    ['TIMEOUT', /did not respond in time/i],
+    ['CONTEXT_WINDOW_EXCEEDED', /too long/i],
+    ['QUOTA', /quota is exhausted/i],
+    ['ACCOUNT_QUOTA', /quota is exhausted/i],
+    ['MISSING_CREDENTIAL', /no credentials/i],
+    ['INVALID_CREDENTIAL', /rejected its credentials/i],
+    ['HTTP_503', /request failed/i],
+    ['NOT_A_REAL_CODE', /Check the selected model/],
+  ]) {
+    llmState.defaultChunks = [
+      { type: 'finish', reason: { kind: 'error', failure: { code, message: 'PROVIDER_SECRET_4b3a2c' } } },
+    ]
+    response = await enhance(main, { text: validDraft, chatSelection: selection })
+    assert.equal(response.status, 502, `${code} status`)
+    assert.equal(response.payload.error, 'enhancement-failed', `${code} error code`)
+    assert.match(response.payload.message, pattern, `${code} message`)
+    assertSafe(response.payload, `${code} failure response`)
+  }
+  assert.equal(main.warns.some((line) => line.includes('(RATE_LIMIT)')), true)
+  assert.equal(main.warns.some((line) => line.includes('(TIMEOUT)')), true)
+
+  llmState.defaultChunks = [
+    { type: 'text-delta', index: 0, text: 'partial text' },
+    { type: 'finish', reason: { kind: 'tool-calls' } },
+  ]
+  response = await enhance(main, { text: validDraft, chatSelection: selection })
+  assert.equal(response.status, 502)
+  assert.equal(response.payload.error, 'enhancement-failed')
+  assert.match(response.payload.message, /tool call/i)
+  assert.equal(JSON.stringify(response.payload).includes('partial text'), false)
+
+  // Unknown chunks and non-string deltas are ignored; the valid text still succeeds.
+  llmState.defaultChunks = [
+    null,
+    {},
+    { type: 'reasoning-delta', index: 0, text: 'reasoning ignored' },
+    { type: 'text-delta', index: 0, text: 7 },
+    { type: 'text-delta', index: 0, text: 'Robust.' },
+    { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } },
+    { type: 'finish', reason: { kind: 'stop' } },
+  ]
+  response = await enhance(main, { text: validDraft, chatSelection: selection })
+  assert.equal(response.status, 200)
+  assert.equal(response.payload.enhancedText, 'Robust.')
+
   llmState.defaultChunks = [
     { type: 'text-delta', index: 0, text: 'partial text' },
     { type: 'finish', reason: { kind: 'max-tokens' } },
@@ -793,6 +866,39 @@ try {
   assert.equal(llmState.prepareCalls.length, prepareBefore + 1)
   assertSafe(response.payload, 'prepareCall failure response')
   assertSafe(main.warns.join('\n'), 'prepareCall failure log')
+  llmState.onPrepare = null
+
+  // ---- a stale chat reasoning effort falls back to the model default ----
+  llmState.defaultChunks = [
+    { type: 'text-delta', index: 0, text: 'Effort fallback result.' },
+    { type: 'finish', reason: { kind: 'stop' } },
+  ]
+  prepareBefore = llmState.prepareCalls.length
+  llmState.onPrepare = async (config) => {
+    if (config.reasoningEffort === undefined) return undefined
+    llmState.onPrepare = null
+    throw Object.assign(new Error('unsupported reasoning effort'), { code: 'UNSUPPORTED_REASONING_EFFORT' })
+  }
+  response = await enhance(main, { text: validDraft, chatSelection: chat('alpha', 'alpha-1', 'high') })
+  assert.equal(response.status, 200)
+  assert.equal(response.payload.enhancedText, 'Effort fallback result.')
+  assert.equal(llmState.prepareCalls.length, prepareBefore + 2)
+  assert.deepEqual(llmState.prepareCalls[prepareBefore].config, { provider: 'alpha', model: 'alpha-1', reasoningEffort: 'high' })
+  assert.deepEqual(llmState.prepareCalls[prepareBefore + 1].config, { provider: 'alpha', model: 'alpha-1' })
+  assert.equal('reasoningEffort' in llmState.streamCalls.at(-1).options, false, 'the retry streams at the model default effort')
+  assert.equal(llmState.streamCalls.at(-1).options.provider, 'alpha')
+  assert.equal(main.warns.some((line) => line.includes('(UNSUPPORTED_REASONING_EFFORT)')), true)
+
+  // If the effort-free retry also fails, the reasoning-specific message is kept.
+  llmState.onPrepare = async () => {
+    throw Object.assign(new Error('still unsupported'), { code: 'UNSUPPORTED_REASONING_EFFORT' })
+  }
+  prepareBefore = llmState.prepareCalls.length
+  response = await enhance(main, { text: validDraft, chatSelection: chat('alpha', 'alpha-1', 'high') })
+  assert.equal(response.status, 409)
+  assert.equal(response.payload.error, 'model-unavailable')
+  assert.match(response.payload.message, /reasoning effort/i)
+  assert.equal(llmState.prepareCalls.length, prepareBefore + 2)
   llmState.onPrepare = null
 
   // ---- client disconnect aborts the model stream ----
@@ -905,7 +1011,10 @@ try {
     for (const line of harness.warns) {
       assert.match(line, /^dsh-prompt-enhancer: /)
       assertSafe(line, 'log line')
-      assert.equal(/https?:|baseURL|credential/i.test(line), false, 'logs contain no endpoints or credentials')
+      // The fixed failure-category suffix may be INVALID_CREDENTIAL, a code
+      // name rather than a credential value. Check the message part alone.
+      const messagePart = line.replace(/\([A-Z][A-Z0-9_]{1,47}\)$/, '')
+      assert.equal(/https?:|baseURL|credential/i.test(messagePart), false, 'logs contain no endpoints or credentials')
       assert.equal(/\n/.test(line), false)
     }
   }

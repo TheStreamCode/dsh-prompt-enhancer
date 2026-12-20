@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -57,6 +57,13 @@ try {
   await assert.rejects(
     store.update({ model: { provider: 'alpha', model: 'two' } }, { verifyModel: () => { throw new Error('catalog failed') } }),
     isCode('model-unavailable'),
+  )
+  await assert.rejects(
+    store.update({ model: { provider: 'alpha', model: 'two' } }, {
+      verifyModel: () => { throw new storeMod.SettingsError('catalog unavailable', 'catalog-error') },
+    }),
+    isCode('catalog-error'),
+    'a SettingsError from verification keeps its precise catalog code',
   )
   assert.deepEqual(store.snapshot(), withModel, 'a rejected model leaves the store unchanged')
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).model, { provider: 'alpha', model: 'one' })
@@ -191,6 +198,31 @@ try {
     assert.ok(readdirSync(dir).some((entry) => entry.startsWith(`${name}.corrupt-`)), `${name} has a quarantine copy`)
     assert.equal(lines.some((line) => line.includes('LEAK-ME-NOT')), false, `${name} does not log file contents`)
   }
+
+  // ---- a path that exists but cannot be read is quarantined, not fatal ----
+  const unreadableFile = join(dir, 'unreadable.json')
+  mkdirSync(unreadableFile)
+  const unreadableWarnings = []
+  const recoveredUnreadable = storeMod.createSettingsStore({
+    file: unreadableFile,
+    maxPromptChars,
+    now,
+    logger: { warn: (message) => unreadableWarnings.push(String(message)) },
+  })
+  assert.deepEqual(recoveredUnreadable.snapshot(), { systemPrompt: null, model: null })
+  assert.equal(existsSync(unreadableFile), false, 'the unreadable path is moved aside')
+  const unreadableBackups = readdirSync(dir).filter((name) => name.startsWith('unreadable.json.corrupt-'))
+  assert.equal(unreadableBackups.length, 1)
+  assert.equal(statSync(join(dir, unreadableBackups[0])).isDirectory(), true)
+  assert.equal(unreadableWarnings.length, 1)
+  assert.match(unreadableWarnings[0], /^dsh-prompt-enhancer: /)
+  assert.match(unreadableWarnings[0], /settings file was unreadable/i)
+  await recoveredUnreadable.update({ systemPrompt: 'Fresh after unreadable.' })
+  assert.deepEqual(JSON.parse(readFileSync(unreadableFile, 'utf8')), {
+    version: 1,
+    systemPrompt: 'Fresh after unreadable.',
+    model: null,
+  })
 
   // ---- a same-millisecond quarantine collision picks a fresh suffix ----
   const fixed = 1_800_000_000_000

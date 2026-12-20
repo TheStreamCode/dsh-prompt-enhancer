@@ -170,6 +170,48 @@ function parseHistory(raw) {
   return { history }
 }
 
+const DEFAULT_ENHANCE_FAILED = 'The enhancement failed. Check the selected model and try again.'
+
+// Provider failures carry stable uppercase codes. Map the codes a user can act
+// on to a message that says what happened and what to do next instead of
+// blaming the selected model for every failure.
+const FAILURE_MESSAGES = new Map([
+  ['RATE_LIMIT', 'The model provider is rate limiting requests. Wait a moment and try again.'],
+  ['QUOTA', 'The selected model provider quota is exhausted. Choose another model or replenish the account, then try again.'],
+  ['ACCOUNT_QUOTA', 'The selected model provider quota is exhausted. Choose another model or replenish the account, then try again.'],
+  ['TIMEOUT', 'The model provider did not respond in time. Try again.'],
+  ['CONTEXT_WINDOW_EXCEEDED', 'The draft and recent chat context are too long for the selected model. Shorten the draft or choose a model with a larger context window.'],
+  ['AUTH', 'The selected model provider rejected its credentials. Check the provider sign-in or credentials, then try again.'],
+  ['INVALID_CREDENTIAL', 'The selected model provider rejected its credentials. Check the provider sign-in or credentials, then try again.'],
+  ['MISSING_CREDENTIAL', 'The selected model provider has no credentials. Sign in or configure the provider, then try again.'],
+  ['ACCOUNT_SIGN_IN_REQUIRED', 'Sign in to the selected model provider, then try again.'],
+  ['ACCOUNT_TOKEN_INVALID', 'The selected model provider sign-in is no longer valid. Sign in again, then try again.'],
+  ['NO_ADAPTER', 'The selected model is no longer available. Choose another model and try again.'],
+  ['UNKNOWN_MODEL', 'The selected model is no longer available. Choose another model and try again.'],
+  ['MODEL_UNSUPPORTED', 'The selected model is no longer available. Choose another model and try again.'],
+  ['SERVER', 'The model provider request failed. Try again.'],
+  ['TRANSPORT', 'The model provider request failed. Try again.'],
+  ['STREAM_CLOSED', 'The model provider request failed. Try again.'],
+  ['EMPTY_RESPONSE', 'The model provider returned an empty response. Try again.'],
+  ['MALFORMED_RESPONSE', 'The model provider returned an invalid response. Try again.'],
+  ['INVALID_RESPONSE', 'The model provider returned an invalid response. Try again.'],
+  ['PI_AI_ERROR', 'The model provider request failed. Try again.'],
+  ['UNKNOWN', 'The model provider request failed. Try again.'],
+  ['INVALID_REQUEST', 'The selected model could not process this request. Choose another model and try again.'],
+  ['UNSUPPORTED_OPTION', 'The selected model could not process this request. Choose another model and try again.'],
+  ['UNSUPPORTED_CONTENT', 'The selected model could not process this request. Choose another model and try again.'],
+  ['CONTENT_REFUSED', 'The model provider refused this request. Try again or change the draft.'],
+])
+
+/** @param {unknown} code - An LlmFailure code from a terminal finish chunk. */
+function enhancementFailureMessage(code) {
+  if (typeof code !== 'string') return undefined
+  const known = FAILURE_MESSAGES.get(code)
+  if (known !== undefined) return known
+  if (/^HTTP_5\d\d$/.test(code)) return 'The model provider request failed. Try again.'
+  return undefined
+}
+
 /**
  * Register the Prompt Enhancer routes and settings store.
  * @param ctx - Host context exposing llm and webServer.
@@ -213,32 +255,46 @@ export function apply(ctx, config = {}) {
       }
     } catch (error) {
       logGeneric(ctx, 'model availability check failed', error)
+      throw new SettingsError(
+        'Could not verify the model because its provider\'s model list failed to load. Try again.',
+        'catalog-error',
+      )
     }
-    return false
+    // Without either catalog API there is nothing to verify against.
+    throw new SettingsError(
+      'Could not verify the model because its provider\'s model list is unavailable. Try again.',
+      'catalog-error',
+    )
   }
 
   /**
    * Confirm a model for an enhancement and resolve its display name.
    * One catalog read supplies both membership and name.
-   * @returns {Promise<{name: string}|undefined>}
+   * @returns {Promise<{status: 'ok', name: string}|{status: 'missing'}|{status: 'error'}>}
    */
   async function lookupModel(provider, model) {
     try {
       if (typeof ctx.llm.listModels === 'function') {
         const listed = await ctx.llm.listModels(provider)
-        if (Array.isArray(listed)) {
-          const found = listed.find((entry) => isRecord(entry) && entry.id === model)
-          if (found === undefined) return undefined
-          return { name: typeof found.name === 'string' && found.name.trim().length > 0 ? found.name : model }
+        if (!Array.isArray(listed)) return { status: 'error' }
+        const found = listed.find((entry) => isRecord(entry) && entry.id === model)
+        if (found === undefined) return { status: 'missing' }
+        return {
+          status: 'ok',
+          name: typeof found.name === 'string' && found.name.trim().length > 0 ? found.name : model,
         }
       }
       if (typeof ctx.llm.isModelInCatalog === 'function') {
-        return (await ctx.llm.isModelInCatalog(provider, model)) === true ? { name: model } : undefined
+        return (await ctx.llm.isModelInCatalog(provider, model)) === true
+          ? { status: 'ok', name: model }
+          : { status: 'missing' }
       }
     } catch (error) {
       logGeneric(ctx, 'model lookup failed', error)
+      if (error?.code === 'NO_ADAPTER' || error?.code === 'UNKNOWN_MODEL') return { status: 'missing' }
+      return { status: 'error' }
     }
-    return undefined
+    return { status: 'error' }
   }
 
   async function handleSettings(req, res) {
@@ -367,12 +423,16 @@ export function apply(ctx, config = {}) {
       })
       return
     }
-    const callConfig = {
+    let callConfig = {
       provider: chosen.provider,
       model: chosen.model,
       ...(chosen.reasoningEffort === undefined ? {} : { reasoningEffort: chosen.reasoningEffort }),
     }
-    const unavailableMessage = 'The selected model is not available. Choose another model in the chat or on the Prompt Enhancer page, then try again.'
+    const pinnedChosen = pinned !== null
+    const unavailableMessage = pinnedChosen
+      ? 'The pinned model is not available in the current model list. Choose another model on the Prompt Enhancer page or reset it to the chat model, then try again.'
+      : 'The chat model is not available in the current model list. Choose another model in the chat, then try again.'
+    const reasoningMessage = 'The reasoning effort chosen in chat is not supported by that model. Choose another reasoning effort or model in the chat, then try again.'
 
     // A response close before it ends means the client went away. (A request's
     // own `close` fires after its body is received even on a normal call, so it
@@ -392,7 +452,15 @@ export function apply(ctx, config = {}) {
     try {
       const found = await lookupModel(callConfig.provider, callConfig.model)
       if (clientGone || controller.signal.aborted) return
-      if (found === undefined) {
+      if (found.status === 'error') {
+        sendJson(res, 502, {
+          ok: false,
+          error: 'catalog-error',
+          message: 'Could not verify the selected model because its provider\'s model list failed to load. Try again.',
+        })
+        return
+      }
+      if (found.status === 'missing') {
         sendJson(res, 409, { ok: false, error: 'model-unavailable', message: unavailableMessage })
         return
       }
@@ -403,8 +471,27 @@ export function apply(ctx, config = {}) {
       } catch (error) {
         if (clientGone || controller.signal.aborted) return
         logGeneric(ctx, 'model preparation failed', error)
-        sendJson(res, 409, { ok: false, error: 'model-unavailable', message: unavailableMessage })
-        return
+        if (error?.code !== 'UNSUPPORTED_REASONING_EFFORT' || callConfig.reasoningEffort === undefined) {
+          sendJson(res, 409, { ok: false, error: 'model-unavailable', message: unavailableMessage })
+          return
+        }
+        // The chat selection can retain an effort that the current model no
+        // longer advertises. The rewrite does not need it: retry once at the
+        // model's own default instead of failing the whole enhancement.
+        logGeneric(ctx, 'reasoning effort unsupported; retrying with the model default', error)
+        callConfig = { provider: callConfig.provider, model: callConfig.model }
+        try {
+          call = await ctx.llm.prepareCall(callConfig, controller.signal)
+        } catch (retryError) {
+          if (clientGone || controller.signal.aborted) return
+          logGeneric(ctx, 'model preparation failed', retryError)
+          sendJson(res, 409, {
+            ok: false,
+            error: 'model-unavailable',
+            message: retryError?.code === 'UNSUPPORTED_REASONING_EFFORT' ? reasoningMessage : unavailableMessage,
+          })
+          return
+        }
       }
       if (clientGone || controller.signal.aborted) return
 
@@ -415,6 +502,7 @@ export function apply(ctx, config = {}) {
       let finishReason
       let tooLong = false
       let streamFailed = false
+      let streamFailureCode
       try {
         for await (const chunk of call.stream({
           ...call.config,
@@ -439,6 +527,7 @@ export function apply(ctx, config = {}) {
         if (!clientGone && !tooLong) {
           logGeneric(ctx, 'enhancement stream failed', error)
           streamFailed = true
+          streamFailureCode = error?.code
         }
       }
       if (clientGone) return
@@ -454,7 +543,7 @@ export function apply(ctx, config = {}) {
         sendJson(res, 502, {
           ok: false,
           error: 'enhancement-failed',
-          message: 'The enhancement failed. Check the selected model and try again.',
+          message: enhancementFailureMessage(streamFailureCode) ?? DEFAULT_ENHANCE_FAILED,
         })
         return
       }
@@ -472,11 +561,17 @@ export function apply(ctx, config = {}) {
             error: 'output-incomplete',
             message: 'The enhanced prompt was cut off at the model\'s length limit. Try again or shorten the draft.',
           })
+        } else if (finishReason.kind === 'tool-calls') {
+          sendJson(res, 502, {
+            ok: false,
+            error: 'enhancement-failed',
+            message: 'The model returned a tool call instead of an enhanced prompt. Try again or choose another model.',
+          })
         } else {
           sendJson(res, 502, {
             ok: false,
             error: 'enhancement-failed',
-            message: 'The enhancement failed. Check the selected model and try again.',
+            message: enhancementFailureMessage(finishReason.failure?.code) ?? DEFAULT_ENHANCE_FAILED,
           })
         }
         return
@@ -544,6 +639,10 @@ export function apply(ctx, config = {}) {
         if (error.code === 'storage-error') {
           logGeneric(ctx, 'settings update failed', error)
           sendJson(res, 500, { ok: false, error: 'storage-error', message: 'Could not save the settings. Try again.' })
+          return
+        }
+        if (error.code === 'catalog-error') {
+          sendJson(res, 502, { ok: false, error: 'catalog-error', message: error.message })
           return
         }
         sendJson(res, 400, { ok: false, error: error.code, message: error.message })
