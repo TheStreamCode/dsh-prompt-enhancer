@@ -648,6 +648,32 @@ assert.equal(JSON.stringify(contextBody.history).includes('CTX_01'), false)
 assert.deepEqual(setDraftCalls, ['Context-aware prompt.'])
 assert.equal(inputState.attachmentIds.length, 1)
 
+// ---- a surrogate pair at the 500-character boundary is dropped whole ----
+const surrogateFetchCalls = []
+globalThis.fetch = async (url, options) => {
+  surrogateFetchCalls.push({ url, options })
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, enhancedText: 'Emoji-safe prompt.', model: { provider: 'alpha', model: 'alpha-1', name: 'Alpha One' } }),
+  }
+}
+setDraftCalls.length = 0
+inputState.draft = 'emoji boundary draft'
+inputState.draftRev = 9
+activityTree = render(activity.component, activityProps({
+  useChat: (selector) => selector({ legacy: { nodes: [
+    { kind: 'user', content: [{ type: 'text', text: `${'E'.repeat(499)}\u{1F600}tail` }] },
+  ] } }),
+})).tree
+triggerOf(activityTree).props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+assert.equal(surrogateFetchCalls.length, 1)
+const surrogateHistory = JSON.parse(surrogateFetchCalls[0].options.body).history
+assert.deepEqual(surrogateHistory, [{ role: 'user', text: `${'E'.repeat(499)}...` }])
+assert.equal(/[\uD800-\uDFFF]/.test(surrogateHistory[0].text), false, 'no lone surrogate is sent')
+assert.deepEqual(setDraftCalls, ['Emoji-safe prompt.'])
+
 // ---- stale draft: result is discarded without calling setDraft ----
 setDraftCalls.length = 0
 activeCalls.length = 0

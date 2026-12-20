@@ -656,6 +656,18 @@ try {
   assert.equal(historyLines[9].endsWith('...'), true)
   assert.equal(historyLines[9].length, 'Assistant: '.length + 500 + 3)
 
+  // A truncation boundary inside a surrogate pair drops the pair, not half of it.
+  response = await enhance(main, {
+    text: 'emoji boundary draft',
+    chatSelection: chat('alpha', 'alpha-1'),
+    history: [{ role: 'user', text: `${'E'.repeat(499)}\u{1F600}tail` }],
+  })
+  assert.equal(response.status, 200)
+  const emojiPrompt = llmState.streamCalls.at(-1).options.messages[0].content[0].text
+  const emojiLine = emojiPrompt.split('context as needed:\n')[1]
+  assert.equal(emojiLine, `User: ${'E'.repeat(499)}...`)
+  assert.equal(/[\uD800-\uDFFF]/.test(emojiLine), false, 'no lone surrogate is sent')
+
   // The result is never persisted: only the settings file exists, without draft or result markers.
   assert.deepEqual(readdirSync(join(home, 'storages')), ['dsh-prompt-enhancer.json'])
   const persistedText = readFileSync(STORE_FILE, 'utf8')

@@ -199,6 +199,14 @@ window.__ModuleLoader__.load({
     // Match Roo Code's Enhance Prompt context window: keep the last 10
     // finalized user/assistant text messages, trim each to 500 characters,
     // and ignore tool calls, reasoning, commands and system context.
+    function truncateContextText(text) {
+      if (text.length <= HISTORY_MESSAGE_CHAR_LIMIT) return text
+      let end = HISTORY_MESSAGE_CHAR_LIMIT
+      const last = text.charCodeAt(end - 1)
+      if (last >= 0xd800 && last <= 0xdbff) end -= 1
+      return `${text.slice(0, end)}...`
+    }
+
     function recentChatMessages(nodes) {
       if (!Array.isArray(nodes)) return []
       const messages = []
@@ -220,9 +228,7 @@ window.__ModuleLoader__.load({
       }
       return messages.slice(-HISTORY_MESSAGE_LIMIT).map((message) => ({
         role: message.role,
-        text: message.text.length > HISTORY_MESSAGE_CHAR_LIMIT
-          ? `${message.text.slice(0, HISTORY_MESSAGE_CHAR_LIMIT)}...`
-          : message.text,
+        text: truncateContextText(message.text),
       }))
     }
 

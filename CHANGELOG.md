@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Enhance retries once at the model's default reasoning effort when the chat selection carries an effort that the model does not support, instead of answering `model-unavailable`.
 - Failed streams now use actionable messages for provider rate limits, quota exhaustion, timeouts, context-window overflow, credential failures, provider failures, invalid responses and tool-call responses, while keeping the `enhancement-failed` error code. A failed model catalog lookup during Enhance or pinned-model verification answers `502 catalog-error` instead of claiming the model is unavailable; model-unavailable messages now say whether the pinned or chat model is at fault.
 - An unreadable settings path is quarantined when possible and the store starts from defaults instead of failing plugin activation.
+- Truncating a recent chat message to 500 characters no longer splits a UTF-16 surrogate pair, so an emoji or other astral character at the boundary is dropped whole instead of sending a lone surrogate. The client and the Host apply the same rule.
 
 ### Changed
 

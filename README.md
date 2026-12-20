@@ -50,7 +50,7 @@ Following [Roo Code's Enhance Prompt](https://roocodeinc.github.io/Roo-Code/feat
 
 - user and steering messages contribute their text blocks;
 - finalized assistant messages contribute text blocks only; reasoning, tool calls, context rows, commands and attachments are omitted;
-- the last 10 messages are kept, each is trimmed and truncated to 500 characters, and shortened messages end with `...`.
+- the last 10 messages are kept, each is trimmed and truncated to 500 characters, and shortened messages end with `...`; a UTF-16 surrogate pair that straddles the 500-character boundary is dropped whole, so the model never receives half an emoji or other astral character.
 
 The selected window is sent as `history: [{role, text}]` from the client. The Host validates it, again keeps at most the last 10 non-empty entries, truncates each to 500 characters, and appends it to the draft in the same user message:
 
