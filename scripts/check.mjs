@@ -65,9 +65,11 @@ for (const [subpath, target] of Object.entries(pkg.exports)) {
 const requiredFiles = [
   'index.js', 'client.js', 'lib/prompt.js', 'lib/store.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json',
   'README.md', 'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
+  'CODE_OF_CONDUCT.md', 'SUPPORT.md', 'AGENTS.md', 'TRADEMARKS.md', '.editorconfig', 'docs/REFERENCE.md',
   'scripts/check.mjs', 'tests/client.test.mjs', 'tests/client-lifecycle.test.mjs', 'tests/host.test.mjs', 'tests/store.test.mjs',
+  '.github/CODEOWNERS', '.github/FUNDING.yml',
   '.github/workflows/ci.yml', '.github/workflows/publish.yml',
-  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/pull_request_template.md',
+  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/PULL_REQUEST_TEMPLATE.md',
 ]
 for (const file of requiredFiles) assert.ok(existsSync(path.join(ROOT, file)), `required file ${file}`)
 for (const entry of ['index.js', 'client.js', 'lib/*.js', 'scripts', 'tests', '.github', 'locale/*.json', 'icon.svg', 'README.md', 'LICENSE']) {
@@ -188,6 +190,16 @@ assert.match(readme, /^\[!\[npm\]\(https:\/\/img\.shields\.io\/npm\/v\/@thestrea
 assert.match(readme, /^\[!\[License: MIT\]\(https:\/\/img\.shields\.io\/badge\/license-MIT-4d6bfe\.svg\)\]\(LICENSE\)$/m)
 for (const link of ['CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md']) assert.ok(readme.includes(link), `README links ${link}`)
 assert.match(readme, /unofficial community plugin/i)
+for (const heading of ['Install', 'Quick start', 'Features', 'Requirements and compatibility', 'Configuration', 'Privacy and security', 'Troubleshooting', 'Development', 'Support', 'Contributing', 'License']) {
+  assert.ok(readme.includes(`## ${heading}`), `README section: ${heading}`)
+}
+assert.ok(readme.includes('docs/REFERENCE.md'), 'README links the detailed reference')
+assert.ok(readme.includes('Maintained by Michael Gasperini (Mikesoft).'), 'README maintainer footer')
+const readmeWords = readme.replace(/```[\s\S]*?```/g, ' ').split(/\s+/).filter(Boolean).length
+assert.ok(readmeWords <= 1200, `README length ${readmeWords} words within the 1200-word plugin limit`)
+assert.equal(read('.github/CODEOWNERS').trim(), '* @TheStreamCode')
+for (const file of ['CODE_OF_CONDUCT.md', 'SUPPORT.md', 'AGENTS.md', 'TRADEMARKS.md', 'docs/REFERENCE.md']) assert.ok(read(file).trim().length > 0, `${file} is not empty`)
+const docs = readme + '\n' + read('docs/REFERENCE.md')
 for (const phrase of [
   '@thestreamcode/dsh-prompt-enhancer',
   'Node.js 24',
@@ -221,7 +233,7 @@ for (const phrase of [
   'pinned model',
   'dsh-prompt-enhancer.json.corrupt-<timestamp>.json',
 ]) {
-  assert.ok(readme.includes(phrase), `README covers: ${phrase}`)
+  assert.ok(docs.includes(phrase), `README or REFERENCE covers: ${phrase}`)
 }
 
 const workflow = read('.github/workflows/ci.yml')
@@ -236,7 +248,7 @@ assert.ok(publishWorkflow.includes('npm publish --access public --provenance'))
 assert.ok(publishWorkflow.includes('npm view "@thestreamcode/dsh-prompt-enhancer@${VERSION}"'))
 assert.ok(publishWorkflow.includes('npm@12.2.3'))
 
-const prTemplate = read('.github/pull_request_template.md')
+const prTemplate = read('.github/PULL_REQUEST_TEMPLATE.md')
 assert.ok(prTemplate.includes('npm run validate'))
 assert.ok(prTemplate.includes('CHANGELOG.md'))
 assert.ok(prTemplate.includes('No real drafts'))
@@ -245,7 +257,7 @@ assert.ok(issueTemplate.includes('Prompt Enhancer'))
 assert.ok(issueTemplate.includes('synthetic'))
 
 const license = read('LICENSE')
-assert.match(license, /^MIT License\n\nCopyright \(c\) 2026 Michael Gasperini\n/)
+assert.match(license, /^MIT License\n\nCopyright \(c\) 2026 Michael Gasperini \(Mikesoft\)\n/)
 // These two scaffolding files are kept in the repository but npm does not pack
 // them, so the tarball check must still pass without them.
 if (existsSync(path.join(ROOT, '.gitignore'))) {
