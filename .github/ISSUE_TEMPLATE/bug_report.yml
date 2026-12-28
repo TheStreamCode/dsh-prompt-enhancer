@@ -14,7 +14,7 @@ body:
     attributes:
       label: DeepSeek Harness version
       description: Find this in DSH Settings or the About dialog.
-      placeholder: 0.3.0-rc.4
+      placeholder: 0.4.0-rc.1
     validations:
       required: true
   - type: dropdown

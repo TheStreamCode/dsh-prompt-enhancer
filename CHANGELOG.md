@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-28
+
+### Changed
+
+- DSH `0.4.0-rc.1` compatibility: `engines.dsh` is now `^0.4.0-rc.1`; the Host LLM/model-selection calls and composer activity contract were revalidated against DSH 0.4. Documentation targets DSH 0.4.
+- CI workflows use `actions/checkout@v7` and `actions/setup-node@v7`.
+
 ## [1.0.5] - 2026-12-20
 
 ### Changed

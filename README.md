@@ -52,9 +52,9 @@ The full reference for composer behaviour, chat context, model precedence, promp
 
 ## Requirements and compatibility
 
-- DeepSeek Harness `0.3.0-rc.4` or a compatible `0.3.x`; the package declares `engines.dsh: "^0.3.0-rc.4"`.
+- DeepSeek Harness `0.4.0-rc.1` or a compatible `0.4.x`; the package declares `engines.dsh: "^0.4.0-rc.1"`.
 - Node.js 24 or newer; there are no runtime dependencies and no build step.
-- Verified in DSH Desktop on Windows 11. Other hosts and platforms have not been verified.
+- Verified in DSH `0.4.0-rc.1` Web on Windows 11. Other hosts and platforms have not been verified.
 - A configured default chat model or a model in the DSH catalog is required; the manual page and settings store work without one.
 
 ## Configuration

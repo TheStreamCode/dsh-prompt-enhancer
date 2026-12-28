@@ -6,10 +6,10 @@ Detailed reference for Prompt Enhancer: composer behaviour, recent chat context,
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-prompt-enhancer` 1.0.3 |
+| Package | `@thestreamcode/dsh-prompt-enhancer` 1.1.0 |
 | Distribution | npm (`@thestreamcode/dsh-prompt-enhancer`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
-| API target | DSH `0.3.0-rc.4` (`engines.dsh: "^0.3.0-rc.4"`) |
+| API target | DSH `0.4.0-rc.1` (`engines.dsh: "^0.4.0-rc.1"`) |
 | Runtime dependencies | None |
 | Storage | Local JSON under `$DSH_HOME/storages/dsh-prompt-enhancer.json` |
 | Chat context | Up to the last 10 finalized user and assistant text messages; 500 characters each |
@@ -123,12 +123,12 @@ The draft, the optional recent chat context and the system prompt are sent to th
 
 ## Requirements and compatibility
 
-- DeepSeek Harness `0.3.0-rc.4` or a compatible `0.3.x`; the package declares `engines.dsh: "^0.3.0-rc.4"`.
+- DeepSeek Harness `0.4.0-rc.1` or a compatible `0.4.x`; the package declares `engines.dsh: "^0.4.0-rc.1"`.
 - Node.js 24 or newer, as declared by `engines.node`. There are no runtime dependencies and no build step.
 - The client half uses DSH's `conversation.input.activity`, `sidebar.panellist` and `main` slots, the session standard props (`useInput`, `useChat`, `inputActions`, `sessionId`, `locked`), the per-session model directory store from `ctx.modelDirectories` populated by the model-selection package, and the standard `useDocumentPortal` hook. It reads only the finalized chat nodes exposed by `useChat`. Its `dsh.client.inject` lists the renderer, layout, sidebar, conversation and model-selection packages it needs.
 - The Host half requires the `llm` and `webServer` services and calls `ctx.llm.listProviders`, `ctx.llm.listModels`, `ctx.llm.isModelInCatalog` and `ctx.llm.prepareCall`.
 
-Automated checks ran on Node.js 24 on Windows 11 against mocked DSH services: the host routes use a real local HTTP server with a mock `ctx.llm` and a mock `webServer`, and the client is loaded through a `window.__ModuleLoader__` stub with a hooks shim. Recent-chat extraction, the 10-message window, 500-character truncation and Host validation are covered by those mocked tests. The plugin was also installed into a live DSH `0.3.0-rc.4` Desktop profile on Windows 11: the **Prompt Enhancer** page loaded in the sidebar, a custom prompt was saved with the Custom badge and then restored with **Restore default**, and the composer action appeared next to the model selector. A full enhancement round-trip through a live model provider was not exercised in that Desktop window; the Host call path is covered with a mock provider.
+Automated checks ran on Node.js 24 on Windows 11 against mocked DSH services: the host routes use a real local HTTP server with a mock `ctx.llm` and a mock `webServer`, and the client is loaded through a `window.__ModuleLoader__` stub with a hooks shim. Recent-chat extraction, the 10-message window, 500-character truncation and Host validation are covered by those mocked tests. The plugin was also installed into a live DSH `0.4.0-rc.1` Web profile on Windows 11: the **Prompt Enhancer** page loaded in the sidebar, a custom prompt was saved with the Custom badge and then restored with **Restore default**, and the composer action appeared next to the model selector. A full enhancement round-trip through a live model provider was not exercised in that Desktop window; the Host call path is covered with a mock provider.
 
 ## Development
 

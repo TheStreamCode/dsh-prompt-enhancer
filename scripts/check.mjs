@@ -16,7 +16,7 @@ assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
 assert.equal('private' in pkg, false, 'publishable package')
-assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4')
+assert.equal(pkg.engines?.dsh, '^0.4.0-rc.1')
 assert.equal(pkg.engines?.node, '>=24')
 assert.equal(pkg.publishConfig?.access, 'public')
 assert.equal(pkg.repository?.url, `git+https://github.com/${REPO}.git`)
@@ -203,7 +203,7 @@ const docs = readme + '\n' + read('docs/REFERENCE.md')
 for (const phrase of [
   '@thestreamcode/dsh-prompt-enhancer',
   'Node.js 24',
-  '^0.3.0-rc.4',
+  '^0.4.0-rc.1',
   'on-demand registry check, not a background auto-install',
   '**Versions**',
   'Follows the chat model by default; a pinned model always wins; editable system prompt applies to all sessions; changes apply to next enhancement.',
@@ -227,7 +227,7 @@ for (const phrase of [
   'Save changes',
   'untrusted data',
   'never submits',
-  'installed into a live DSH `0.3.0-rc.4` Desktop profile',
+  'installed into a live DSH `0.4.0-rc.1` Web profile',
   'was not exercised in that Desktop window',
   'composer',
   'pinned model',

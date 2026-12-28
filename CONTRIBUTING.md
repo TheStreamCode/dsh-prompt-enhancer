@@ -26,7 +26,7 @@ node --test
 
 `npm run validate` runs both. Tests use temporary directories, synthetic drafts, synthetic chat history and mocked DSH services; never commit real drafts, prompts, credentials or session data. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
 
-The client is plain browser code loaded through `window.__ModuleLoader__`; it must not import `@deepseek-ai/*` packages directly. The Host is plain ESM with no dependencies. DSH 0.3.0-rc.4 is the API target; verify hooks and service names against the installed documentation before changing them.
+The client is plain browser code loaded through `window.__ModuleLoader__`; it must not import `@deepseek-ai/*` packages directly. The Host is plain ESM with no dependencies. DSH 0.4.0-rc.1 is the API target; verify hooks and service names against the installed documentation before changing them.
 
 ## Pull requests
 
