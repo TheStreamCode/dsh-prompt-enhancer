@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-29
+
+### Changed
+
+- `dsh.client.inject` now explicitly includes `@deepseek-ai/dsh-client-ui-chat`, which provides the `useChat` standard prop the composer activity reads.
+- Removed the unnecessary `dsh.client.immediately` stage-one prefetch so the client bundle can run under DSH script isolation.
+- Added `AGENTS.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `TRADEMARKS.md` and `.editorconfig` to the npm package, so `npm run validate` passes from the unpacked tarball.
+- README and reference note that `conversation.input.activity` is a single-occupant slot shared with the experimental voice-input plugin.
+
 ## [1.1.1] - 2026-12-29
 
 ### Fixed

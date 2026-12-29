@@ -56,6 +56,7 @@ The full reference for composer behaviour, chat context, model precedence, promp
 - Node.js 24 or newer; there are no runtime dependencies and no build step.
 - Verified in DSH `0.4.0-rc.1` Web on Windows 11. Other hosts and platforms have not been verified.
 - A configured default chat model or a model in the DSH catalog is required; the manual page and settings store work without one.
+- The composer action occupies DSH's single `conversation.input.activity` slot, shared with the experimental voice-input plugin; enabling both at once hides one of them.
 
 ## Configuration
 

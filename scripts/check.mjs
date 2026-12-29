@@ -32,12 +32,13 @@ assert.equal(pkg.keywords?.includes('prompt-enhancer'), true)
 
 assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
 assert.equal(pkg.dsh?.client?.platform, 'web')
-assert.equal(pkg.dsh?.client?.immediately, true)
+assert.equal(pkg.dsh?.client?.immediately, undefined, 'client bundle is not stage-one prefetched')
 for (const dependency of [
   '@deepseek-ai/dsh-client-ui-renderer',
   '@deepseek-ai/dsh-client-ui-layout',
   '@deepseek-ai/dsh-client-ui-sidebar',
   '@deepseek-ai/dsh-client-ui-conversation',
+  '@deepseek-ai/dsh-client-ui-chat',
   '@deepseek-ai/dsh-client-ui-model-selection',
 ]) {
   assert.ok(pkg.dsh.client.inject.includes(dependency), `client inject includes ${dependency}`)

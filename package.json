@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-prompt-enhancer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "description": "Rewrite a draft into a clearer, more specific prompt from the DSH composer, with an optional pinned model and an editable system prompt.",
   "license": "MIT",
@@ -52,6 +52,11 @@
     "scripts",
     "tests",
     ".github",
+    ".editorconfig",
+    "AGENTS.md",
+    "CODE_OF_CONDUCT.md",
+    "SUPPORT.md",
+    "TRADEMARKS.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "SECURITY.md",
@@ -64,12 +69,12 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
         "@deepseek-ai/dsh-client-ui-model-selection"
       ]
     }
