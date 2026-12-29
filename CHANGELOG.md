@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-29
+
+### Fixed
+
+- Recent-chat context now reads DSH `0.4`'s `ChatSnapshot` instead of the removed `legacy.nodes` field. User and steering rows are read from `data.content`, finalized or interrupted `assistant-step` rows contribute their text blocks, and running or hidden assistant rows are ignored. Nodes are read live at Enhance time so a reply that settles after render is included. The DSH `0.3` `legacy.nodes` shape remains supported.
+
 ## [1.1.0] - 2026-12-28
 
 ### Changed

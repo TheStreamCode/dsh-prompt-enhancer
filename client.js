@@ -207,24 +207,57 @@ window.__ModuleLoader__.load({
       return `${text.slice(0, end)}...`
     }
 
-    function recentChatMessages(nodes) {
-      if (!Array.isArray(nodes)) return []
-      const messages = []
-      for (const node of nodes) {
-        if (!node || typeof node !== 'object') continue
-        let role
-        let text = ''
-        if (node.kind === 'user' || node.kind === 'steering') {
-          role = 'user'
-          text = textFromUserContent(node.content)
-        } else if (node.kind === 'assistant') {
-          role = 'assistant'
-          text = textFromAssistantBlocks(node.blocks)
-        } else {
-          continue
+    // DSH 0.3 exposed chat nodes through `snapshot.legacy.nodes`. DSH 0.4
+    // publishes a ChatSnapshot with an immutable `order` and a keyed
+    // ChatNodeStore (`nodes.get(key)`), whose renderer nodes carry their
+    // payload under `data`: user/steering rows hold `data.content`, and
+    // assistant rows are `assistant-step` nodes with `data.status` and
+    // `data.blocks`. Read both shapes so recent-chat context works on 0.4.
+    function chatNodesFromSnapshot(snapshot) {
+      if (Array.isArray(snapshot)) return snapshot
+      if (!snapshot || typeof snapshot !== 'object') return []
+      if (Array.isArray(snapshot.legacy?.nodes)) return snapshot.legacy.nodes
+      const store = snapshot.nodes
+      if (!store || typeof store.get !== 'function') return []
+      if (Array.isArray(snapshot.order)) {
+        const nodes = []
+        for (const key of snapshot.order) {
+          const node = store.get(key)
+          if (node && typeof node === 'object') nodes.push(node)
         }
-        if (text.length === 0) continue
-        messages.push({ role, text })
+        return nodes
+      }
+      if (typeof store.values === 'function') {
+        return store.values().filter((node) => node && typeof node === 'object' && node.visibility !== 'hidden')
+      }
+      return []
+    }
+
+    function messageFromChatNode(node) {
+      if (!node || typeof node !== 'object') return undefined
+      if (node.kind === 'user' || node.kind === 'steering') {
+        const payload = node.data && typeof node.data === 'object' ? node.data : node
+        const text = textFromUserContent(payload.content)
+        return text.length === 0 ? undefined : { role: 'user', text }
+      }
+      if (node.kind === 'assistant') {
+        const text = textFromAssistantBlocks(node.blocks)
+        return text.length === 0 ? undefined : { role: 'assistant', text }
+      }
+      if (node.kind === 'assistant-step') {
+        const data = node.data
+        if (!data || typeof data !== 'object' || data.status === 'running') return undefined
+        const text = textFromAssistantBlocks(data.blocks)
+        return text.length === 0 ? undefined : { role: 'assistant', text }
+      }
+      return undefined
+    }
+
+    function recentChatMessages(snapshot) {
+      const messages = []
+      for (const node of chatNodesFromSnapshot(snapshot)) {
+        const message = messageFromChatNode(node)
+        if (message !== undefined) messages.push(message)
       }
       return messages.slice(-HISTORY_MESSAGE_LIMIT).map((message) => ({
         role: message.role,
@@ -921,8 +954,15 @@ window.__ModuleLoader__.load({
     function EnhanceActivity(props) {
       const { locked, onActiveChange, sessionId, useInput, useChat, inputActions, modelStore, useDocumentPortal } = props ?? {}
       const input = typeof useInput === 'function' ? useInput((state) => state) : undefined
-      const chatNodes = typeof useChat === 'function' ? useChat((state) => state?.legacy?.nodes) : undefined
-      const history = useMemo(() => recentChatMessages(chatNodes), [chatNodes])
+      // Select only the stable slices the history needs: the legacy node array
+      // on DSH 0.3, or the ordered keys and keyed store on DSH 0.4. Nodes are
+      // read live at Enhance time so a just-settled reply is included.
+      const legacyChatNodes = typeof useChat === 'function' ? useChat((state) => state?.legacy?.nodes) : undefined
+      const chatOrder = typeof useChat === 'function' ? useChat((state) => state?.order) : undefined
+      const chatNodeStore = typeof useChat === 'function' ? useChat((state) => state?.nodes) : undefined
+      const chatSnapshot = Array.isArray(legacyChatNodes)
+        ? { legacy: { nodes: legacyChatNodes } }
+        : { order: chatOrder, nodes: chatNodeStore }
       const modelState = useModelDirectory(modelStore)
       const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : undefined
 
@@ -941,7 +981,7 @@ window.__ModuleLoader__.load({
       const onActiveChangeRef = useRef(onActiveChange)
       const inputActionsRef = useRef(inputActions)
       const modelStateRef = useRef(modelState)
-      const historyRef = useRef(history)
+      const historyRef = useRef(chatSnapshot)
       const reasonIdRef = useRef(null)
       if (reasonIdRef.current === null) reasonIdRef.current = `dpe-activity-reason-${++nextActivityReasonId}`
 
@@ -950,7 +990,7 @@ window.__ModuleLoader__.load({
       onActiveChangeRef.current = onActiveChange
       inputActionsRef.current = inputActions
       modelStateRef.current = modelState
-      historyRef.current = history
+      historyRef.current = chatSnapshot
 
       function setActivity(active) {
         if (activeRef.current === active) return
@@ -1039,7 +1079,7 @@ window.__ModuleLoader__.load({
                 : {}),
             }
           : undefined
-        const recentHistory = historyRef.current
+        const recentHistory = recentChatMessages(historyRef.current)
 
         let payload
         try {

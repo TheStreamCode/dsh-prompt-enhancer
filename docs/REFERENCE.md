@@ -30,7 +30,7 @@ Quote chips are not reference chips: they contribute their Markdown text to the 
 
 On click, the button captures the draft text, its revision, the session and the current chat model selection. The chat selection is read from DSH's per-session model directory and carries `provider`, `model` and `reasoningEffort` when available. It is sent as `chatSelection` to `POST /api/dsh-prompt-enhancer/enhance`.
 
-It also captures recent chat context through the composer slot's `useChat` snapshot. The context is sent as `history` with the same request; see [Recent chat context](#recent-chat-context).
+It also captures recent chat context through the composer slot's `useChat` snapshot. On DSH `0.4` that snapshot publishes an immutable `order` and a keyed node store (`nodes.get(key)`): user and steering rows are read from `data.content`, and `assistant-step` rows contribute their text blocks once settled or interrupted. Nodes are read live when Enhance runs, so a reply that settles after the last render is included. The DSH `0.3` `legacy.nodes` shape remains supported. The context is sent as `history` with the same request; see [Recent chat context](#recent-chat-context).
 
 While the request is pending, the activity expands across the toolbar, shows a spinner, **Enhancing prompt...** and a **Stop** control. The Stop control aborts the request; unmounting or changing session aborts it too. The expanded activity is always released on success, failure, cancellation or unmount.
 

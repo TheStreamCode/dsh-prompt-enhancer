@@ -685,6 +685,101 @@ assert.deepEqual(surrogateHistory, [{ role: 'user', text: `${'E'.repeat(499)}...
 assert.equal(/[\uD800-\uDFFF]/.test(surrogateHistory[0].text), false, 'no lone surrogate is sent')
 assert.deepEqual(setDraftCalls, ['Emoji-safe prompt.'])
 
+// ---- DSH 0.4 ChatSnapshot: ordered keys, keyed node store, assistant-step rows ----
+const modernFetchCalls = []
+globalThis.fetch = async (url, options) => {
+  modernFetchCalls.push({ url, options })
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, enhancedText: 'Modern prompt.', model: { provider: 'alpha', model: 'alpha-1', name: 'Alpha One' } }),
+  }
+}
+setDraftCalls.length = 0
+inputState.draft = 'modern draft'
+inputState.draftRev = 10
+const modernNodes = new Map([
+  ['k-tail', { key: 'k-tail', kind: 'turn-tail', data: {} }],
+  ['k-u1', { key: 'k-u1', kind: 'user', data: { kind: 'user', content: [{ type: 'text', text: 'MODERN_ question one ' }] } }],
+  ['k-a1', {
+    key: 'k-a1',
+    kind: 'assistant-step',
+    data: {
+      status: 'settled',
+      blocks: [
+        { kind: 'reasoning', text: 'IGNORED_MODERN_REASONING' },
+        { kind: 'text', text: 'MODERN_ answer one' },
+        { kind: 'tool-call', callId: 'call-1', name: 'ignored-tool', argsRaw: '{}' },
+      ],
+    },
+  }],
+  ['k-s1', { key: 'k-s1', kind: 'steering', data: { kind: 'steering', content: [{ type: 'image' }, { type: 'text', text: 'MODERN_ steering two' }] } }],
+  ['k-running', { key: 'k-running', kind: 'assistant-step', data: { status: 'running', blocks: [{ kind: 'text', text: 'IGNORED_RUNNING' }] } }],
+  ['k-interrupted', { key: 'k-interrupted', kind: 'assistant-step', data: { status: 'interrupted', blocks: [{ kind: 'text', text: 'MODERN_ interrupted three' }] } }],
+  ['k-hidden', { key: 'k-hidden', kind: 'assistant-step', visibility: 'hidden', data: { status: 'settled', blocks: [{ kind: 'text', text: 'IGNORED_HIDDEN' }] } }],
+])
+const modernSnapshot = {
+  order: ['k-tail', 'k-u1', 'k-a1', 'k-s1', 'k-running', 'k-interrupted'],
+  nodes: { get: (key) => modernNodes.get(key), values: () => [...modernNodes.values()] },
+  locations: {},
+  navigation: {},
+  timeline: {},
+}
+activityTree = render(activity.component, activityProps({
+  useChat: (selector) => selector(modernSnapshot),
+})).tree
+triggerOf(activityTree).props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+assert.equal(modernFetchCalls.length, 1)
+const modernBody = JSON.parse(modernFetchCalls[0].options.body)
+assert.equal(modernBody.text, 'modern draft')
+assert.deepEqual(modernBody.history, [
+  { role: 'user', text: 'MODERN_ question one' },
+  { role: 'assistant', text: 'MODERN_ answer one' },
+  { role: 'user', text: 'MODERN_ steering two' },
+  { role: 'assistant', text: 'MODERN_ interrupted three' },
+], 'DSH 0.4 user, steering and finalized assistant-step rows are read from node.data')
+assert.equal(JSON.stringify(modernBody.history).includes('IGNORED_'), false, 'running, hidden, reasoning, tool and non-message rows are omitted')
+assert.deepEqual(setDraftCalls, ['Modern prompt.'])
+
+// ---- a reply that settles after render but before click is read live ----
+const liveNodes = new Map([
+  ['k-u', { key: 'k-u', kind: 'user', data: { content: [{ type: 'text', text: 'LIVE_ question' }] } }],
+  ['k-a', { key: 'k-a', kind: 'assistant-step', data: { status: 'running', blocks: [{ kind: 'text', text: 'LIVE_ partial' }] } }],
+])
+const liveSnapshot = { order: ['k-u', 'k-a'], nodes: { get: (key) => liveNodes.get(key) } }
+activityTree = render(activity.component, activityProps({
+  useChat: (selector) => selector(liveSnapshot),
+})).tree
+liveNodes.set('k-a', { key: 'k-a', kind: 'assistant-step', data: { status: 'settled', blocks: [{ kind: 'text', text: 'LIVE_ final answer' }] } })
+triggerOf(activityTree).props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+assert.deepEqual(JSON.parse(modernFetchCalls.at(-1).options.body).history, [
+  { role: 'user', text: 'LIVE_ question' },
+  { role: 'assistant', text: 'LIVE_ final answer' },
+], 'the keyed store is read at click time, not frozen at render time')
+
+// ---- snapshots without an order fall back to the store values, skipping hidden rows ----
+const valuesSnapshot = {
+  nodes: {
+    get: () => undefined,
+    values: () => [
+      { kind: 'assistant-step', visibility: 'hidden', data: { status: 'settled', blocks: [{ kind: 'text', text: 'IGNORED_HIDDEN_VALUE' }] } },
+      { kind: 'user', data: { content: [{ type: 'text', text: 'VALUES_ question' }] } },
+      { kind: 'assistant-step', data: { status: 'settled', blocks: [{ kind: 'text', text: 'VALUES_ answer' }] } },
+    ],
+  },
+}
+activityTree = render(activity.component, activityProps({
+  useChat: (selector) => selector(valuesSnapshot),
+})).tree
+triggerOf(activityTree).props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+assert.deepEqual(JSON.parse(modernFetchCalls.at(-1).options.body).history, [
+  { role: 'user', text: 'VALUES_ question' },
+  { role: 'assistant', text: 'VALUES_ answer' },
+])
+
 // ---- stale draft: result is discarded without calling setDraft ----
 setDraftCalls.length = 0
 activeCalls.length = 0
